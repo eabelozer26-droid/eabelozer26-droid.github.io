@@ -1,0 +1,556 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Алёна. Дневник экспериментов</title>
+    <style>
+      @font-face {
+        font-family: "Onest Variable";
+        font-style: normal;
+        font-display: swap;
+        font-weight: 100 900;
+        src: url("./fonts/onest-cyrillic-wght-normal.woff2") format("woff2-variations");
+        unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+      }
+      @font-face {
+        font-family: "Onest Variable";
+        font-style: normal;
+        font-display: swap;
+        font-weight: 100 900;
+        src: url("./fonts/onest-latin-wght-normal.woff2") format("woff2-variations");
+        unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA,
+          U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193,
+          U+2212, U+2215, U+FEFF, U+FFFD;
+      }
+      @font-face {
+        font-family: "Golos Text Variable";
+        font-style: normal;
+        font-display: swap;
+        font-weight: 400 900;
+        src: url("./fonts/golos-text-cyrillic-wght-normal.woff2") format("woff2-variations");
+        unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+      }
+      @font-face {
+        font-family: "Golos Text Variable";
+        font-style: normal;
+        font-display: swap;
+        font-weight: 400 900;
+        src: url("./fonts/golos-text-latin-wght-normal.woff2") format("woff2-variations");
+        unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA,
+          U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193,
+          U+2212, U+2215, U+FEFF, U+FFFD;
+      }
+      @font-face {
+        font-family: "JetBrains Mono Variable";
+        font-style: normal;
+        font-display: swap;
+        font-weight: 100 800;
+        src: url("./fonts/jetbrains-mono-cyrillic-wght-normal.woff2") format("woff2-variations");
+        unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+      }
+      @font-face {
+        font-family: "JetBrains Mono Variable";
+        font-style: normal;
+        font-display: swap;
+        font-weight: 100 800;
+        src: url("./fonts/jetbrains-mono-latin-wght-normal.woff2") format("woff2-variations");
+        unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA,
+          U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193,
+          U+2212, U+2215, U+FEFF, U+FFFD;
+      }
+
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+
+      html,
+      body {
+        width: 1280px;
+        height: 720px;
+        overflow: hidden;
+        background: #0e1115;
+        color: #f2ebdd;
+        font-family: "Golos Text Variable", sans-serif;
+      }
+
+      #root {
+        position: relative;
+        width: 1280px;
+        height: 720px;
+        overflow: hidden;
+        background: #0e1115;
+        padding: 46px 64px 36px;
+      }
+
+      .grid-lines {
+        position: absolute;
+        inset: 0;
+        background-image:
+          linear-gradient(to right, rgba(242, 235, 221, 0.055) 1px, transparent 1px),
+          linear-gradient(to bottom, rgba(242, 235, 221, 0.055) 1px, transparent 1px);
+        background-size: 96px 96px;
+        pointer-events: none;
+      }
+
+      .topbar {
+        position: relative;
+        z-index: 2;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 24px;
+        padding-bottom: 16px;
+        border-bottom: 1px solid rgba(242, 235, 221, 0.14);
+      }
+
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        font-family: "JetBrains Mono Variable", monospace;
+        font-size: 12px;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        color: #c9c1b5;
+        white-space: nowrap;
+      }
+
+      .brand-mark {
+        width: 28px;
+        height: 28px;
+        border-radius: 2px;
+        background: #f2ebdd;
+        color: #0e1115;
+        font-family: "Onest Variable", sans-serif;
+        font-size: 18px;
+        font-weight: 800;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        letter-spacing: 0;
+        line-height: 1;
+      }
+
+      .top-meta {
+        font-family: "JetBrains Mono Variable", monospace;
+        font-size: 12px;
+        letter-spacing: 0.14em;
+        color: #ff7a4d;
+        text-transform: uppercase;
+        white-space: nowrap;
+      }
+
+      .stage {
+        position: relative;
+        z-index: 2;
+        height: 530px;
+        margin-top: 24px;
+      }
+
+      .beat {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+      }
+
+      .kicker {
+        font-family: "JetBrains Mono Variable", monospace;
+        font-size: 13px;
+        font-weight: 500;
+        letter-spacing: 0.16em;
+        text-transform: uppercase;
+        color: #ff7a4d;
+        margin-bottom: 18px;
+      }
+
+      .b1-grid {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 300px;
+        gap: 44px;
+        align-items: center;
+      }
+
+      .b1-title {
+        font-family: "Onest Variable", sans-serif;
+        text-transform: uppercase;
+        line-height: 0.88;
+      }
+
+      .b1-ne {
+        display: block;
+        font-size: 64px;
+        font-weight: 700;
+        letter-spacing: -0.04em;
+        color: #c9c1b5;
+        margin-bottom: 4px;
+      }
+
+      .b1-template {
+        position: relative;
+        display: inline-block;
+        font-size: 152px;
+        font-weight: 800;
+        letter-spacing: -0.06em;
+        color: #f2ebdd;
+      }
+
+      .b1-dot {
+        color: #ff7a4d;
+      }
+
+      .b1-strike {
+        position: absolute;
+        left: -0.02em;
+        right: -0.02em;
+        top: 51%;
+        height: 0.065em;
+        background: #ff7a4d;
+        transform-origin: left center;
+      }
+
+      .b1-block {
+        position: relative;
+        align-self: stretch;
+        min-height: 356px;
+        background: #ff7a4d;
+        color: #0e1115;
+        padding: 24px 26px;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+      }
+
+      .b1-block-num {
+        font-family: "Onest Variable", sans-serif;
+        font-size: 76px;
+        font-weight: 800;
+        line-height: 1;
+        letter-spacing: -0.05em;
+      }
+
+      .b1-block-text {
+        font-family: "Onest Variable", sans-serif;
+        font-size: 27px;
+        font-weight: 600;
+        line-height: 1.12;
+        letter-spacing: -0.02em;
+        color: #0e1115;
+      }
+
+      .b2-title {
+        font-family: "Onest Variable", sans-serif;
+        font-size: 82px;
+        font-weight: 800;
+        line-height: 0.93;
+        letter-spacing: -0.055em;
+        text-transform: uppercase;
+        color: #f2ebdd;
+      }
+
+      .b2-title .accent {
+        display: block;
+        color: #ff7a4d;
+      }
+
+      .b2-cards {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 18px;
+        margin-top: 28px;
+      }
+
+      .b2-card {
+        min-height: 182px;
+        padding: 20px 22px;
+        border: 1px solid rgba(242, 235, 221, 0.16);
+        background: #12171d;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+      }
+
+      .b2-card.accent {
+        background: #ff7a4d;
+        border-color: #ff7a4d;
+        color: #0e1115;
+      }
+
+      .b2-num {
+        font-family: "JetBrains Mono Variable", monospace;
+        font-size: 13px;
+        letter-spacing: 0.1em;
+        color: #ff7a4d;
+      }
+
+      .b2-card.accent .b2-num {
+        color: rgba(14, 17, 21, 0.62);
+      }
+
+      .b2-card-title {
+        font-family: "Onest Variable", sans-serif;
+        font-size: 30px;
+        font-weight: 700;
+        letter-spacing: -0.03em;
+        margin-top: 14px;
+      }
+
+      .b2-card-desc {
+        font-family: "Golos Text Variable", sans-serif;
+        font-size: 17px;
+        line-height: 1.28;
+        color: #c9c1b5;
+        margin-top: 8px;
+        max-width: 26ch;
+      }
+
+      .b2-card.accent .b2-card-desc {
+        color: rgba(14, 17, 21, 0.76);
+      }
+
+      .b3-grid {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 300px;
+        gap: 44px;
+        align-items: center;
+      }
+
+      .b3-name {
+        font-family: "Onest Variable", sans-serif;
+        font-size: 154px;
+        font-weight: 800;
+        line-height: 0.82;
+        letter-spacing: -0.065em;
+        text-transform: uppercase;
+        color: #f2ebdd;
+      }
+
+      .b3-name .dot {
+        color: #ff7a4d;
+      }
+
+      .b3-sub {
+        margin-top: 18px;
+        font-family: "Onest Variable", sans-serif;
+        font-size: 38px;
+        font-weight: 600;
+        line-height: 1.05;
+        letter-spacing: -0.03em;
+        color: #c9c1b5;
+      }
+
+      .b3-tags {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px 18px;
+        margin-top: 28px;
+        padding-top: 18px;
+        border-top: 1px solid rgba(242, 235, 221, 0.14);
+        font-family: "JetBrains Mono Variable", monospace;
+        font-size: 12px;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        color: #f2ebdd;
+      }
+
+      .b3-tags span {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .b3-tags span::before {
+        content: "";
+        width: 6px;
+        height: 6px;
+        background: #ff7a4d;
+        display: inline-block;
+      }
+
+      .b3-block {
+        height: 340px;
+        background: #ff7a4d;
+        color: #0e1115;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        padding: 22px 26px;
+      }
+
+      .b3-block-letter {
+        font-family: "Onest Variable", sans-serif;
+        font-size: 186px;
+        font-weight: 800;
+        line-height: 0.78;
+        letter-spacing: -0.08em;
+        text-transform: uppercase;
+      }
+
+      .b3-block-meta {
+        font-family: "JetBrains Mono Variable", monospace;
+        font-size: 12px;
+        line-height: 1.45;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        color: rgba(14, 17, 21, 0.7);
+      }
+
+      .progress-track {
+        position: absolute;
+        left: 64px;
+        right: 64px;
+        bottom: 28px;
+        height: 2px;
+        background: rgba(242, 235, 221, 0.14);
+        z-index: 3;
+        overflow: hidden;
+      }
+
+      .progress-bar {
+        width: 100%;
+        height: 100%;
+        background: #ff7a4d;
+        transform-origin: left center;
+        transform: scaleX(0);
+      }
+    </style>
+  </head>
+  <body>
+    <div
+      id="root"
+      data-composition-id="intro-motion"
+      data-start="0"
+      data-duration="8"
+      data-width="1280"
+      data-height="720"
+    >
+      <div class="grid-lines"></div>
+
+      <div class="topbar">
+        <div class="brand">
+          <span class="brand-mark">А</span>
+          <span>Алёна / дневник экспериментов</span>
+        </div>
+        <div class="top-meta">опыт 01 · 8 секунд</div>
+      </div>
+
+      <div class="stage">
+        <div id="beat-1" class="beat clip" data-start="0" data-duration="2.7">
+          <div id="b1-kicker" class="kicker">Проблема</div>
+          <div class="b1-grid">
+            <h1 class="b1-title">
+              <span id="b1-ne" class="b1-ne">Не</span>
+              <span id="b1-template" class="b1-template"
+                >Шаблон<span class="b1-dot">.</span
+                ><span id="b1-strike" class="b1-strike" aria-hidden="true"></span
+              ></span>
+            </h1>
+            <aside id="b1-block" class="b1-block">
+              <div id="b1-block-num" class="b1-block-num">01</div>
+              <div id="b1-block-text" class="b1-block-text">
+                Типовые решения не знают ваш процесс.
+              </div>
+            </aside>
+          </div>
+        </div>
+
+        <div id="beat-2" class="beat clip" data-start="2.6" data-duration="2.9">
+          <div id="b2-kicker" class="kicker">Подход</div>
+          <h2 class="b2-title">
+            <span id="b2-line-1">Система</span>
+            <span id="b2-line-2" class="accent">Под задачу.</span>
+          </h2>
+          <div class="b2-cards">
+            <div id="b2-card-1" class="b2-card">
+              <div class="b2-num">01</div>
+              <div>
+                <div class="b2-card-title">Процесс</div>
+                <div class="b2-card-desc">Смотрю, где теряется время и данные.</div>
+              </div>
+            </div>
+            <div id="b2-card-2" class="b2-card accent">
+              <div class="b2-num">02</div>
+              <div>
+                <div class="b2-card-title">Система</div>
+                <div class="b2-card-desc">Собираю таблицы, дашборд, бота или связку.</div>
+              </div>
+            </div>
+            <div id="b2-card-3" class="b2-card">
+              <div class="b2-num">03</div>
+              <div>
+                <div class="b2-card-title">Результат</div>
+                <div class="b2-card-desc">Проверяю на реальной работе, а не на словах.</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div id="beat-3" class="beat clip" data-start="5.4" data-duration="2.6">
+          <div id="b3-kicker" class="kicker">Автор</div>
+          <div class="b3-grid">
+            <div>
+              <h2 id="b3-name" class="b3-name">Алёна<span class="dot">.</span></h2>
+              <div id="b3-sub" class="b3-sub">Дневник экспериментов</div>
+              <div id="b3-tags" class="b3-tags">
+                <span>Таблицы</span><span>Дашборды</span><span>Боты</span
+                ><span>Автоматизации</span>
+              </div>
+            </div>
+            <aside id="b3-block" class="b3-block">
+              <div class="b3-block-letter">А</div>
+              <div class="b3-block-meta">практик ИИ<br />дневник экспериментов</div>
+            </aside>
+          </div>
+        </div>
+      </div>
+
+      <div class="progress-track">
+        <div id="progress-bar" class="progress-bar"></div>
+      </div>
+    </div>
+
+    <script src="./gsap.min.js"></script>
+    <script>
+      window.__timelines = window.__timelines || {};
+      const tl = gsap.timeline({ paused: true });
+
+      tl.fromTo('#progress-bar', { scaleX: 0 }, { scaleX: 1, duration: 8, ease: 'none' }, 0);
+
+      // Такт 1: проблема
+      tl.fromTo('#beat-1', { opacity: 0 }, { opacity: 1, duration: 0.2, ease: 'power2.out' }, 0);
+      tl.fromTo('#b1-kicker', { y: 14, opacity: 0 }, { y: 0, opacity: 1, duration: 0.35, ease: 'power3.out' }, 0.04);
+      tl.fromTo('#b1-ne', { y: 28, opacity: 0 }, { y: 0, opacity: 1, duration: 0.4, ease: 'power3.out' }, 0.1);
+      tl.fromTo('#b1-template', { y: 100, opacity: 0 }, { y: 0, opacity: 1, duration: 0.6, ease: 'power4.out' }, 0.16);
+      tl.fromTo('#b1-block', { x: 54, opacity: 0 }, { x: 0, opacity: 1, duration: 0.55, ease: 'power3.out' }, 0.34);
+      tl.fromTo('#b1-block-num', { y: 18, opacity: 0 }, { y: 0, opacity: 1, duration: 0.4, ease: 'power3.out' }, 0.45);
+      tl.fromTo('#b1-block-text', { y: 18, opacity: 0 }, { y: 0, opacity: 1, duration: 0.45, ease: 'power3.out' }, 0.55);
+      tl.fromTo('#b1-strike', { scaleX: 0 }, { scaleX: 1, duration: 0.5, ease: 'power4.inOut' }, 0.98);
+      tl.to('#beat-1', { opacity: 0, y: -18, duration: 0.3, ease: 'power2.in' }, 2.36);
+
+      // Такт 2: система
+      tl.fromTo('#beat-2', { opacity: 0 }, { opacity: 1, duration: 0.25, ease: 'power2.out' }, 2.6);
+      tl.fromTo('#b2-kicker', { y: 14, opacity: 0 }, { y: 0, opacity: 1, duration: 0.35, ease: 'power3.out' }, 2.64);
+      tl.fromTo('#b2-line-1', { y: 34, opacity: 0 }, { y: 0, opacity: 1, duration: 0.45, ease: 'power3.out' }, 2.7);
+      tl.fromTo('#b2-line-2', { y: 34, opacity: 0 }, { y: 0, opacity: 1, duration: 0.45, ease: 'power3.out' }, 2.82);
+      tl.fromTo('#b2-card-1', { y: 44, opacity: 0 }, { y: 0, opacity: 1, duration: 0.45, ease: 'power3.out' }, 2.96);
+      tl.fromTo('#b2-card-2', { y: 44, opacity: 0 }, { y: 0, opacity: 1, duration: 0.45, ease: 'power3.out' }, 3.08);
+      tl.fromTo('#b2-card-3', { y: 44, opacity: 0 }, { y: 0, opacity: 1, duration: 0.45, ease: 'power3.out' }, 3.2);
+      tl.to('#beat-2', { opacity: 0, y: -18, duration: 0.28, ease: 'power2.in' }, 5.1);
+
+      // Такт 3: автор
+      tl.fromTo('#beat-3', { opacity: 0 }, { opacity: 1, duration: 0.25, ease: 'power2.out' }, 5.4);
+      tl.fromTo('#b3-kicker', { y: 14, opacity: 0 }, { y: 0, opacity: 1, duration: 0.35, ease: 'power3.out' }, 5.44);
+      tl.fromTo('#b3-name', { y: 58, opacity: 0 }, { y: 0, opacity: 1, duration: 0.55, ease: 'power3.out' }, 5.5);
+      tl.fromTo('#b3-sub', { y: 26, opacity: 0 }, { y: 0, opacity: 1, duration: 0.45, ease: 'power3.out' }, 5.68);
+      tl.fromTo('#b3-tags', { y: 18, opacity: 0 }, { y: 0, opacity: 1, duration: 0.4, ease: 'power3.out' }, 5.82);
+      tl.fromTo('#b3-block', { x: 50, opacity: 0 }, { x: 0, opacity: 1, duration: 0.55, ease: 'power3.out' }, 5.56);
+      tl.to('#beat-3', { opacity: 0, duration: 0.26, ease: 'power2.in' }, 7.72);
+
+      window.__timelines['intro-motion'] = tl;
+    </script>
+  </body>
+</html>

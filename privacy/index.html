@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Политика обработки данных | Алёна</title>
+<meta name="description" content="Короткая политика обработки данных на личном сайте Елены Белозерцевой (Алёна).">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="stylesheet" href="../fonts/fonts.css">
+<script>
+      (function () {
+        try {
+          var saved = localStorage.getItem('site-theme');
+          document.documentElement.setAttribute('data-theme', saved === 'dark' ? 'dark' : 'light');
+        } catch (e) {
+          document.documentElement.setAttribute('data-theme', 'light');
+        }
+      })();
+    </script>
+<style>
+  :root {
+    color-scheme: light;
+    --bg: #F3F1EC;
+    --surface: #FFFDF9;
+    --text: #17181C;
+    --muted: #6C6660;
+    --line: rgba(23, 24, 28, 0.16);
+    --accent: #B83A16;
+    --accent-fg: #FFFDF9;
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --bg: #0E1115;
+    --surface: #14191F;
+    --text: #F2EBDD;
+    --muted: #A8A198;
+    --line: rgba(242, 235, 221, 0.16);
+    --accent: #FF7A4D;
+    --accent-fg: #0E1115;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: "Golos Text Variable", system-ui, -apple-system, "Segoe UI", sans-serif;
+    line-height: 1.6;
+  }
+  ::selection { background: var(--accent); color: var(--accent-fg); }
+  .page { max-width: 900px; margin: 0 auto; padding: 28px 20px 64px; }
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding-bottom: 18px;
+    border-bottom: 1px solid var(--line);
+    font-family: "JetBrains Mono Variable", ui-monospace, monospace;
+    font-size: 12px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .topbar a {
+    color: var(--text);
+    text-decoration: none;
+    border-bottom: 1px solid var(--accent);
+    padding-bottom: 2px;
+  }
+  .topbar a:hover { color: var(--accent); }
+  .kicker {
+    margin-top: 56px;
+    font-family: "JetBrains Mono Variable", ui-monospace, monospace;
+    font-size: 12px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--accent);
+  }
+  h1 {
+    margin: 14px 0 0;
+    font-family: "Onest Variable", system-ui, sans-serif;
+    font-weight: 800;
+    font-size: clamp(36px, 7vw, 72px);
+    line-height: 0.98;
+    letter-spacing: -0.045em;
+    text-wrap: balance;
+  }
+  .lead {
+    margin: 24px 0 0;
+    max-width: 62ch;
+    font-size: 20px;
+    line-height: 1.45;
+    color: var(--muted);
+  }
+  .updated {
+    margin-top: 30px;
+    font-family: "JetBrains Mono Variable", ui-monospace, monospace;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .content {
+    margin-top: 40px;
+    padding-top: 28px;
+    border-top: 1px solid var(--line);
+    display: grid;
+    gap: 30px;
+  }
+  section h2 {
+    margin: 0 0 10px;
+    font-family: "Onest Variable", system-ui, sans-serif;
+    font-weight: 700;
+    font-size: 24px;
+    line-height: 1.2;
+    letter-spacing: -0.02em;
+  }
+  section p, section li {
+    margin: 0 0 8px;
+    max-width: 72ch;
+    font-size: 17px;
+    color: var(--text);
+  }
+  section ul { margin: 0; padding-left: 20px; }
+  section li { padding-left: 4px; }
+  a { color: var(--accent); }
+  a:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 2px; }
+  .footer {
+    margin-top: 48px;
+    padding-top: 18px;
+    border-top: 1px solid var(--line);
+    font-family: "JetBrains Mono Variable", ui-monospace, monospace;
+    font-size: 12px;
+    color: var(--muted);
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    * { transition: none !important; }
+  }
+</style>
+</head>
+<body>
+  <div class="page">
+    <header class="topbar">
+      <a href="../">← Назад на сайт</a>
+      <span>Алёна / документы</span>
+    </header>
+
+    <main>
+      <p class="kicker">Документы</p>
+      <h1>Политика обработки данных</h1>
+      <p class="lead">Коротко и честно: сайт не собирает ваши данные на сервере.</p>
+      <p class="updated">Обновлено 14.12.2026</p>
+
+      <div class="content">
+        <section>
+          <h2>Кто отвечает за сайт</h2>
+          <p>Сайт принадлежит Елене Белозерцевой (Алёна). Связаться можно в Telegram: <a href="https://t.me/alena_mirror" target="_blank" rel="noreferrer">@alena_mirror</a>.</p>
+        </section>
+
+        <section>
+          <h2>Что происходит с формой</h2>
+          <p>Форма на главной странице работает в вашем браузере. После нажатия кнопки сайт формирует текст заявки. Он не отправляется на сервер автоматически и не хранится там. Вы сами копируете текст и отправляете его в Telegram.</p>
+        </section>
+
+        <section>
+          <h2>Что остаётся в браузере</h2>
+          <p>На вашем устройстве сохраняются:</p>
+          <ul>
+            <li>выбранная тема сайта;</li>
+            <li>числа, которые вы вводите в калькулятор сметы;</li>
+          </ul>
+          <p>Поля формы живут только в памяти открытой страницы и исчезают после перезагрузки. Данные из браузера не передаются мне автоматически.</p>
+        </section>
+
+        <section>
+          <h2>Telegram и внешние ссылки</h2>
+          <p>Если вы пишете в Telegram, сообщение обрабатывается Telegram и используется только для ответа на ваш запрос. В калькуляторе есть ссылки на сайты ФНС: при переходе действуют правила этих сайтов.</p>
+        </section>
+
+        <section>
+          <h2>Хостинг и аналитика</h2>
+          <p>Сайт не использует аналитику, рекламные пиксели, сторонние трекеры и собственные cookie. Если сайт опубликован, технические данные запроса (например, IP и время) может обрабатывать хостинг-провайдер по своей политике.</p>
+        </section>
+      </div>
+    </main>
+
+    <footer class="footer">
+      <span>© 2026 Елена Белозерцева</span>
+      <span>Алёна / дневник экспериментов</span>
+    </footer>
+  </div>
+</body>
+</html>

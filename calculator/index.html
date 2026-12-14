@@ -1,0 +1,1529 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<script>
+      (function () {
+        try {
+          var saved = localStorage.getItem('site-theme');
+          document.documentElement.setAttribute('data-theme', saved === 'dark' ? 'dark' : 'light');
+        } catch (e) {
+          document.documentElement.setAttribute('data-theme', 'light');
+        }
+      })();
+    </script>
+    <link rel="stylesheet" href="../fonts/fonts.css">
+<title>Калькулятор сметы сезона | Проект «Малина»</title>
+<meta name="description" content="Калькулятор сметы сезона для музыкальных коллективов: хор «Малина», хоры и студии, общий концерт, налоги ИП и оформление.">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<style>
+/* Layout: two views (smeta / oformlenie). Smeta: inputs left (general, concert, one box per collective), sticky results right; phones put results first */
+:root{
+  --bg:#F3F5F9; --surface:#FFFFFF; --line:#DCE1EA; --fg:#18202F; --muted:#5B6577;
+  --brass:#A86F12; --brass-soft:#F6ECD9; --ink:#2C4A8A; --ink-soft:#E4EAF6;
+  --good:#2B7A55; --bad:#B4432F; --bad-soft:#F7E3DE; --good-soft:#DFF0E7;
+  --f-display:"Unbounded","Manrope",system-ui,sans-serif;
+  --f-body:"Manrope",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#11161F; --surface:#18202C; --line:#2A3445; --fg:#E7EAF1; --muted:#9AA4B5;
+    --brass:#E0A84A; --brass-soft:#3A2E18; --ink:#86A3E6; --ink-soft:#1F2B44;
+    --good:#5DBB8C; --bad:#E57B66; --bad-soft:#3A221D; --good-soft:#1A3328;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#11161F; --surface:#18202C; --line:#2A3445; --fg:#E7EAF1; --muted:#9AA4B5;
+  --brass:#E0A84A; --brass-soft:#3A2E18; --ink:#86A3E6; --ink-soft:#1F2B44;
+  --good:#5DBB8C; --bad:#E57B66; --bad-soft:#3A221D; --good-soft:#1A3328;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:var(--f-body);font-size:15px;line-height:1.5}
+.wrap{max-width:1240px;margin:0 auto;padding-block:28px 56px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+header{display:grid;gap:8px}
+.eyebrow{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--brass);font-weight:700}
+h1{font-family:var(--f-display);font-weight:600;font-size:clamp(22px,3.2vw,32px);line-height:1.15;margin:0;text-wrap:balance}
+header p{color:var(--muted);max-width:80ch;margin:0}
+.tabs{display:flex;gap:4px;margin-top:18px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.tabs a{padding:10px 14px;text-decoration:none;color:var(--muted);font-weight:600;border-bottom:2px solid transparent;margin-bottom:-1px}
+.tabs a[aria-current="page"]{color:var(--fg);border-bottom-color:var(--brass)}
+.tabs a:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:24px;margin-top:24px;align-items:start}
+.inputs,.results{display:grid;gap:16px;min-width:0}
+.results{position:sticky;top:calc(env(safe-area-inset-top,0px) + 16px);max-height:calc(100vh - 32px);overflow:auto;padding-right:4px}
+@media (max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}.results{position:static;order:-1;max-height:none;overflow:visible;padding-right:0}}
+
+.part{font-family:var(--f-display);font-size:15px;font-weight:600;margin:10px 0 -4px;display:flex;align-items:center;gap:10px}
+.part::after{content:"";flex:1;height:1px;background:var(--line)}
+.box{border:1px solid var(--line);border-radius:10px;background:var(--surface);padding:12px 16px 14px;min-width:0}
+.box h3{font-family:var(--f-display);font-size:13px;font-weight:500;margin:0 0 4px}
+.box .hint{font-size:12px;color:var(--muted);margin:0 0 4px}
+.box.coll{border-color:var(--ink)}
+.coll-head{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:6px}
+.coll-head input[type=text]{flex:1;min-width:160px;font:inherit;font-family:var(--f-display);font-size:15px;font-weight:500;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--fg)}
+.tog{padding:4px 9px;font-size:14px;line-height:1;color:var(--ink);transition:transform .15s}
+.coll.folded .tog{transform:rotate(-90deg)}
+.fhead{display:flex;align-items:center;gap:8px;min-width:0}
+.fhead h2,.fhead h3{margin:0}
+.box > .fhead{margin-bottom:4px}
+.card > .fhead{margin-bottom:10px}
+.foldable.folded .fbody{display:none}
+.foldable.folded > .fhead,.foldable.folded > .card-h{margin-bottom:0}
+.foldable.folded .tog[data-fold-key]{transform:rotate(-90deg)}
+.coll.folded .coll-head{margin-bottom:0}
+.sum{flex-basis:100%;font-size:12px;color:var(--muted);padding-left:40px}
+.coll:not(.folded) .sum{display:none}
+.chip{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;padding:3px 8px;border-radius:999px;background:var(--ink-soft);color:var(--ink);white-space:nowrap}
+.subh{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:700;margin:12px 0 0}
+.row{display:grid;grid-template-columns:minmax(0,1fr) 156px;gap:12px;align-items:center;padding:6px 0}
+.row + .row{border-top:1px dashed var(--line)}
+.row label{font-size:14px;line-height:1.3}
+.row label small{display:block;color:var(--muted);font-size:12px;margin-top:2px}
+.field{display:flex;align-items:center;gap:6px}
+.field input,.field select{flex:1}
+input[type=number],select{width:100%;min-width:0;font:inherit;font-variant-numeric:tabular-nums;text-align:right;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--fg)}
+select{text-align:left}
+.unit{color:var(--muted);font-size:12px;width:60px;line-height:1.15}
+input:focus-visible,button:focus-visible,select:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.add{display:flex;gap:8px;flex-wrap:wrap}
+
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:16px;min-width:0}
+.card.total{border-color:var(--brass);background:linear-gradient(0deg,var(--brass-soft),var(--surface) 70%)}
+.card-h{display:flex;gap:8px;align-items:baseline;justify-content:space-between;flex-wrap:wrap;margin-bottom:10px}
+.card-h h2{margin:0}
+.split{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.folded > .coll-result-summary{margin-top:10px}
+.coll-result-summary .person > b{font-size:clamp(14px,1.6vw,18px);overflow-wrap:anywhere}
+.coll-result-summary .person > span,.coll-result-summary .person > em,.coll-result-summary .month-breakdown dt{font-size:11px}
+.coll-result-summary .month-breakdown dd{font-size:13px}
+.split.four{grid-template-columns:repeat(4,minmax(0,1fr))}
+.person{display:grid;gap:2px;align-content:start;min-width:0}
+.person span{font-size:12px;color:var(--muted)}
+.person b{font-family:var(--f-display);font-weight:600;font-size:clamp(17px,2.2vw,22px);font-variant-numeric:tabular-nums;line-height:1.2}
+.person em{font-style:normal;font-size:12px;color:var(--muted)}
+.person.you b{color:var(--brass)} .person.t b{color:var(--ink)}
+.month-breakdown{display:grid;gap:7px;margin:8px 0 0;padding:9px 0 0;border-top:1px solid var(--line);font-size:12px}
+.month-breakdown dt{color:var(--muted)}
+.month-breakdown dd{margin:1px 0 0;font-size:14px;font-weight:650;font-variant-numeric:tabular-nums}
+.month-note{margin:10px 0;font-size:12px;color:var(--muted)}
+b.neg{color:var(--bad)!important}
+@media (max-width:620px){.split,.split.four{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.status{display:inline-block;margin-top:12px;padding:4px 10px;border-radius:999px;font-size:13px;font-weight:600}
+.status.ok{background:var(--good-soft);color:var(--good)}
+.status.no{background:var(--bad-soft);color:var(--bad)}
+.status.off{background:var(--bg);color:var(--muted)}
+
+h2{font-family:var(--f-display);font-size:14px;font-weight:500;margin:0 0 10px}
+.tbl{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+td,th{padding:6px 0;border-bottom:1px solid var(--line);vertical-align:top;text-align:left}
+th{font-size:12px;color:var(--muted);font-weight:600}
+td.r,th.r{text-align:right;white-space:nowrap;padding-left:12px}
+td small{color:var(--muted);display:block;font-size:12px}
+tr.sub td{font-weight:700;border-bottom:2px solid var(--line)}
+tr.group td{padding-top:14px;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);border-bottom:none}
+details.more{margin-top:12px;border-top:1px solid var(--line);padding-top:10px}
+details.more summary{cursor:pointer;font-weight:600;font-size:14px;color:var(--ink)}
+details.more .tbl{margin-top:8px}
+.actions{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+button{font:inherit;font-weight:600;font-size:14px;padding:8px 14px;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--fg);cursor:pointer}
+button:hover{border-color:var(--ink)}
+button.ghost{padding:5px 10px;font-size:13px;color:var(--muted)}
+.notes{color:var(--muted);font-size:13px;max-width:76ch;margin:0;padding-left:18px;display:grid;gap:4px}
+
+/* Оформление */
+.plan{display:grid;gap:22px;margin-top:24px;max-width:920px}
+.warn{background:var(--brass-soft);border:1px solid var(--line);border-radius:10px;padding:14px 16px;font-size:14px;display:grid;gap:6px}
+.warn b{font-weight:700}
+.phase{display:grid;gap:10px}
+.phase h3{font-family:var(--f-display);font-weight:500;font-size:17px;margin:0;display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+.phase h3 span{font-family:var(--f-body);font-size:13px;color:var(--muted);font-weight:600}
+.steps{list-style:none;margin:0;padding:0;display:grid;background:var(--surface);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.steps li{display:grid;grid-template-columns:118px minmax(0,1fr);gap:14px;padding:12px 16px;border-top:1px solid var(--line)}
+.steps li:first-child{border-top:none}
+.date{font-weight:700;font-variant-numeric:tabular-nums;font-size:14px;color:var(--ink)}
+.date small{display:block;font-weight:500;color:var(--muted);font-size:12px}
+.what{display:grid;gap:4px;min-width:0}
+.what b{font-weight:700}
+.what p{margin:0;font-size:14px}
+.what .where{font-size:13px;color:var(--muted)}
+.tag{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;padding:2px 7px;border-radius:999px;margin-right:6px;vertical-align:1px}
+.tag.ip{background:var(--brass-soft);color:var(--brass)}
+.tag.emp{background:var(--ink-soft);color:var(--ink)}
+@media (max-width:560px){.steps li{grid-template-columns:minmax(0,1fr);gap:4px}}
+.reg td{padding-right:12px}
+.docs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+@media (max-width:700px){.docs{grid-template-columns:minmax(0,1fr)}}
+.docs ul{margin:0;padding-left:18px;font-size:14px;display:grid;gap:3px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion: reduce){*{transition:none!important}}
+</style>
+<style id="dsh-palette">
+      :root {
+        color-scheme: light;
+        --f-display: "Onest Variable", system-ui, -apple-system, "Segoe UI", sans-serif;
+        --f-body: "Golos Text Variable", system-ui, -apple-system, "Segoe UI", sans-serif;
+        --bg: #F3F1EC;
+        --surface: #FFFDF9;
+        --line: rgba(23, 24, 28, 0.16);
+        --fg: #17181C;
+        --muted: #6C6660;
+        --brass: #B83A16;
+        --brass-soft: #F4DED5;
+        --ink: #B83A16;
+        --ink-soft: #F4DED5;
+        --good: #2B7A55;
+        --bad: #B4432F;
+        --bad-soft: #F7E3DE;
+        --good-soft: #DFF0E7;
+      }
+      :root[data-theme="dark"] {
+        color-scheme: dark;
+        --bg: #0E1115;
+        --surface: #14191F;
+        --line: rgba(242, 235, 221, 0.16);
+        --fg: #F2EBDD;
+        --muted: #A8A198;
+        --brass: #FF7A4D;
+        --brass-soft: #3A2119;
+        --ink: #FF7A4D;
+        --ink-soft: #2A1B15;
+        --good: #78C596;
+        --bad: #FF8A7A;
+        --bad-soft: #3A1F1B;
+        --good-soft: #1A3328;
+      }
+      html { padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); }
+      body { margin: 0; }
+      img { max-width: 100%; }
+      .site-return {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px 24px;
+        max-width: 1240px;
+        margin: 0 auto;
+        padding: 18px max(16px, env(safe-area-inset-left, 0px)) 0 max(16px, env(safe-area-inset-right, 0px));
+        font-family: "JetBrains Mono Variable", ui-monospace, monospace;
+        font-size: 12px;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--muted);
+      }
+      .site-return a {
+        color: var(--fg);
+        text-decoration: none;
+        border-bottom: 1px solid var(--brass);
+        padding-bottom: 2px;
+      }
+      .site-return a:hover { color: var(--brass); }
+      .site-return a:focus-visible { outline: 2px solid var(--brass); outline-offset: 4px; }
+          h1 { font-size: clamp(28px, 4vw, 46px) !important; line-height: 1.05 !important; font-weight: 700 !important; letter-spacing: -0.03em !important; }
+      .eyebrow { font-weight: 600 !important; }
+    </style>
+</head>
+<body>
+<div class="site-return">
+  <a href="../">← Назад на сайт</a>
+  <span>Проект «Малина»: калькулятор сметы сезона</span>
+</div>
+
+<div class="wrap">
+  <header>
+    <div class="eyebrow">Музыкальные коллективы: подготовка в декабре, сезоны по 3 месяца</div>
+    <h1>Смета любительского хора</h1>
+    <p>Каждый коллектив считается отдельно: свои участники, руководители, музыканты, зал, песни, инструменты, реклама и набор через платные встречи. Общий концерт общий, его итог распределяется между коллективами по числу участников. Все специалисты работают по срочным трудовым договорам, со всеми налогами и компенсацией отпуска. Ваша работа посчитана в часах отдельно и в расходы не входит. Цифры по умолчанию - допущения, меняйте их в полях.</p>
+    <nav class="tabs" aria-label="Разделы">
+      <a href="#smeta" id="tab-smeta">Смета сезона</a>
+      <a href="#oformlenie" id="tab-oformlenie">Оформление и налоги</a>
+    </nav>
+  </header>
+
+  <div class="warn" id="linkBanner" hidden style="margin-top:16px">
+    <b id="linkTitle">Вы смотрите цифры, присланные по ссылке.</b>
+    <span id="linkText">Можно менять поля и смотреть, как меняется расчёт. Ваши собственные цифры при этом не изменяются.</span>
+    <div class="actions" id="linkActions">
+      <button type="button" id="keepLink">Сохранить эти цифры себе</button>
+      <button type="button" id="backMine">Вернуть мои цифры</button>
+    </div>
+  </div>
+
+  <!-- ===== СМЕТА ===== -->
+  <div id="view-smeta">
+  <p style="margin:16px 0 0;color:var(--muted)">Сезон в смете - цикл 4 месяца: месяц набора с платными встречами и 3 месяца занятий, которые заканчиваются общим концертом. Суммы «за сезон» считаются за весь цикл.</p>
+  <div class="grid">
+    <section class="inputs" id="inputs" aria-label="Исходные данные"></section>
+
+    <section class="results" id="results" aria-live="polite">
+      <div class="card total">
+        <h2>Итого вам за сезон со всех коллективов</h2>
+        <div class="split four">
+          <div class="person you"><span>Ваша часть прибыли</span><b id="totYou"></b><em id="totParts"></em></div>
+          <div class="person you"><span>В месяц, с подготовкой</span><b id="totYouM"></b></div>
+          <div class="person"><span>Налоги и взносы, всего</span><b id="totTax"></b></div>
+          <div class="person"><span>Деньги до первых оплат</span><b id="totStart"></b><em>реклама, расходники, первый месяц сервисов</em></div>
+        </div>
+      </div>
+
+      <div class="actions"><button type="button" class="ghost" data-fold-all="1">Свернуть все карточки</button><button type="button" class="ghost" data-fold-all="0">Развернуть все</button></div>
+      <div class="card foldable" id="meCard"></div>
+      <div id="colls" class="results-list" style="display:grid;gap:16px"></div>
+      <div class="card foldable" id="concertCard"></div>
+      <div class="card foldable" id="taxCard">
+        <div class="fhead"><button type="button" class="tog" data-fold-key="r_taxes" aria-expanded="true" title="Свернуть или развернуть">▾</button><h2>Налоги и взносы за сезон</h2></div>
+        <div class="fbody"><div class="tbl"><table id="taxes"></table></div></div>
+      </div>
+
+      <div class="card foldable" id="notesCard">
+        <div class="fhead"><button type="button" class="tog" data-fold-key="r_notes" aria-expanded="true" title="Свернуть или развернуть">▾</button><h2>Как устроен расчёт</h2></div>
+        <div class="fbody">
+        <ul class="notes">
+          <li>В каждом хоре «Малины» зарплата художественных руководителей входит в расходы. Финансовый результат после расходов и налогов получает организатор.</li>
+          <li>Художественные руководители «Малины» работают по срочным трудовым договорам с почасовой оплатой. В смете учитываются часы репетиций, встреч знакомства, концерта и внесённой дополнительной работы.</li>
+          <li data-mode="usn">Часть взносов ИП за себя распределена между коллективами по их доходам.</li>
+          <li>Вознаграждения за рекомендации - процент с абонементов участников, которые пришли по их ссылкам. Это расход коллектива.</li>
+          <li>Оплата руководителей, музыкантов и концертной команды считается по часам. Для аранжировок действует ставка за песню, для танцевальных постановок - за номер.</li>
+          <li>Расходы на сотрудников учитывают начисления и взносы по выбранному режиму. Стоимость работы концертных подрядчиков считается по их часам и ставкам.</li>
+          <li>Компенсация отпуска посчитана для всех. У разового договора на один концертный день её может не быть: это зависит от срока, уточните у бухгалтера.</li>
+          <li>Встречи набора платные, по умолчанию 4 за месяц до старта. Предоплата при записи засчитывается в абонемент и в доход отдельно не добавляется.</li>
+          <li>В «Малине» деньги за встречи считаются отдельно и распределяются поровну на троих сразу после встреч: билеты минус аренда, чай с печеньем, комиссия и налоги. Реклама вычитается только из прибыли сезона.</li>
+          <li>Общие расходы ИП (взносы за себя, бухгалтерия, сервисы для сайта и бота) распределяются между коллективами по их доходам. Общий концерт распределяется по числу участников.</li>
+          <li>Трудозатраты организатора показаны в часах и по рыночным ценам.</li>
+          <li data-mode="usn">УСН «доходы» в смете уменьшается на взносы не более чем наполовину. Дополнительный взнос ИП считается приближённо.</li>
+          <li data-mode="ausn" hidden>АУСН «доходы» считается по ставке 8% с доходов, включая билеты. В смете учитываются НДФЛ работников и доля фиксированного взноса на травматизм за месяцы цикла. <a href="https://ausn.nalog.gov.ru/">Правила АУСН на сайте ФНС</a></li>
+          <li data-mode="osno" hidden>На ОСНО цены считаются с НДС. Из начисленного НДС вычитается допустимый входной НДС из расходов сметы. НДФЛ ИП считается по прогрессивной шкале с прибыли после подтверждённых расходов и взносов. <a href="https://www.nalog.gov.ru/create_business/ip/in_progress/ndfl/year_results/">НДФЛ ИП на сайте ФНС</a></li>
+          <li>Новый блок коллектива копирует условия последнего блока того же вида: хора «Малины», хора с оплатой за занятия или другого коллектива.</li>
+        </ul>
+        </div>
+      </div>
+
+      <div class="actions">
+        <button type="button" id="shareBtn">Скопировать ссылку с этими цифрами</button>
+        <button type="button" id="reset">Вернуть исходные цифры</button>
+      </div>
+      <div class="card" id="shareOut" hidden>
+        <h2>Ссылка с вашими цифрами</h2>
+        <p id="shareMsg" style="margin:0 0 8px;font-size:13px;color:var(--muted)"></p>
+        <input type="text" id="shareUrl" readonly aria-label="Ссылка с цифрами" style="width:100%;font:inherit;font-size:13px;padding:8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--fg)">
+      </div>
+    </section>
+  </div>
+  </div>
+
+  <!-- ===== ОФОРМЛЕНИЕ ===== -->
+  <div id="view-oformlenie" hidden>
+  <div class="plan" data-mode="osno" hidden>
+    <div class="warn">
+      <b>ОСНО для ИП</b>
+      <span>В этой смете цены включают НДС. Сценарий по умолчанию закладывает НДС на всю выручку. Долю облагаемых продаж и подтверждённый входной НДС можно задать в смете.</span>
+      <span>Модель оценивает налоговую нагрузку цикла. Для отчётности НДФЛ и взносы считаются по календарным годам, НДС - по своим налоговым периодам. <a href="https://www.nalog.gov.ru/create_business/ip/in_progress/nds/step3/">НДС</a> · <a href="https://www.nalog.gov.ru/create_business/ip/in_progress/ndfl/year_results/">НДФЛ ИП</a></span>
+    </div>
+  </div>
+  <div class="plan" data-mode="ausn" hidden>
+    <div class="warn">
+      <b>АУСН «доходы» · 8%</b>
+      <span>Налог считает ФНС помесячно. Зарплата выплачивается безналично. Для оформления и расчёта с бюджетом сверяйте условия применения и банки на <a href="https://ausn.nalog.gov.ru/">сайте ФНС</a>.</span>
+      <span>В смете взносы ИП за себя и взносы с зарплаты установлены в ноль. Фиксированный взнос на травматизм рассчитывается по месяцам сезона и подготовки.</span>
+    </div>
+  </div>
+  <div class="plan" data-mode="usn">
+    <div class="warn">
+      <b>Перед подачей сверьте всё с бухгалтером.</b>
+      <span>Сроки и ставки по правилам на ноябрь 2026 года. Правила о взносах для малого бизнеса менялись в 2025-2026 годах. Даты, выпадающие на выходной, уже перенесены на следующий рабочий день.</span>
+    </div>
+
+    <div class="warn">
+      <b>Формат: творческие досуговые занятия и выступления.</b>
+      <span>Вы организуете любительские творческие коллективы: участники репетируют и выступают на концертах. Обучения нет, поэтому образовательная лицензия не нужна. Чтобы так это читалось везде, держите одни и те же слова в оферте, договорах, на сайте, в боте и рекламе.</span>
+      <span><b>Пишите:</b> участник коллектива, репетиция, занятие коллектива, абонемент на сезон, руководитель коллектива, хормейстер, концертмейстер, хореограф, выступление, концерт, репертуар.</span>
+      <span><b>Не пишите:</b> курс, обучение, научим, уроки, ученики, педагог, программа обучения, выпускной, сертификат, диплом.</span>
+      <span>Должности в трудовых договорах: хормейстер, концертмейстер, руководитель любительского творческого коллектива, хореограф-постановщик, артист-музыкант, аранжировщик, звукорежиссёр. Цель занятий в оферте: подготовка выступлений коллектива и совместный творческий досуг.</span>
+    </div>
+
+    <section class="phase">
+      <h3>1. Регистрация ИП <span>23-27 ноября 2026</span></h3>
+      <ol class="steps">
+        <li><div class="date">23.11 <small>понедельник</small></div><div class="what">
+          <p><span class="tag ip">вы</span><b>Заявление о регистрации ИП (форма Р21001) и уведомление о переходе на УСН (форма 26.2-1) вместе.</b></p>
+          <p>УСН «доходы», ставка 6%. ОКВЭД: основной 90.01 (деятельность в области исполнительских искусств), дополнительные 90.02 (вспомогательная деятельность для исполнительских искусств), 93.29 (организация отдыха и развлечений), 47.91 (продажа мерча онлайн). Кода образования нет. Коды подходят для хора, танцев и ансамбля.</p>
+          <p class="where">Где: Госуслуги, сайт ФНС, МФЦ или банк, в котором откроете счёт. В электронном виде госпошлины нет.</p>
+          <p class="where">Если вы сейчас самозанятая: с работниками на НПД оставаться нельзя. Снимитесь с учёта НПД в приложении «Мой налог» и в течение 20 дней подайте уведомление об УСН. Порядок уточните с бухгалтером, чтобы не попасть на общую систему.</p>
+        </div></li>
+        <li><div class="date">26.11 <small>четверг</small></div><div class="what">
+          <p><span class="tag ip">вы</span><b>Получаете лист записи ЕГРИП.</b> ФНС регистрирует за 3 рабочих дня.</p>
+          <p class="where">Если уведомление об УСН не подали сразу: крайний срок 30 дней с даты регистрации. Без него вы окажетесь на общей системе с НДС.</p>
+        </div></li>
+        <li><div class="date">26-27.11</div><div class="what">
+          <p><span class="tag ip">вы</span><b>Расчётный счёт ИП, электронная подпись (УКЭП), бухгалтер или сервис.</b></p>
+          <p>Подпись для ИП выдаёт ФНС бесплатно. Попросите вести учёт по каждому коллективу отдельно и общие расходы отдельной строкой. Так виден финансовый результат каждого коллектива.</p>
+        </div></li>
+        <li><div class="date">27.11 <small>до первой оплаты</small></div><div class="what">
+          <p><span class="tag ip">вы</span><b>Продамус: перевести на ИП.</b></p>
+          <p>Обновите в Продамусе реквизиты на ИП и новый счёт. Проверьте, что по каждой оплате выдаётся чек от вашего ИП: облачная касса в тарифе или своя онлайн-касса (регистрация в личном кабинете ИП на сайте ФНС и договор с оператором фискальных данных). Без чека принимать деньги нельзя. Наличные и переводы на карту не принимайте.</p>
+          <p>Заведите отдельные продукты для каждого коллектива: билет на встречу набора, предоплата при записи, оплата остатка абонемента, билет на концерт.</p>
+        </div></li>
+        <li><div class="date">27.11 <small>до сбора анкет</small></div><div class="what">
+          <p><span class="tag ip">вы</span><b>Уведомление в Роскомнадзор об обработке персональных данных.</b> Сайт, бот и форма записи собирают имена и телефоны. Нужны политика обработки данных и согласие в форме записи и в боте.</p>
+          <p class="where">Где: pd.rkn.gov.ru или Госуслуги.</p>
+        </div></li>
+      </ol>
+    </section>
+
+    <section class="phase">
+      <h3>2. Команда по срочным трудовым договорам <span>с 11 декабря 2026</span></h3>
+      <ol class="steps">
+        <li><div class="date">до 10.12</div><div class="what">
+          <p><span class="tag emp">руководители</span><b>Собрать документы</b> (список ниже).</p>
+        </div></li>
+        <li><div class="date">04.12 <small>пятница</small></div><div class="what">
+          <p><span class="tag ip">вы</span><span class="tag emp">руководители</span><b>Срочные трудовые договоры с руководителями «Малины», с 04.12.2026 по 21.04.2027.</b></p>
+          <p>Первый договор длиннее сезона: в него входит подготовительный декабрь со встречами набора, сам сезон 17.01-18.04 с концертом и срок для завершения работ после концерта. Дальше договор продлевается на каждый следующий сезон по 3 месяца.</p>
+          <p>Основание: ИП - малое предприятие до 35 работников, срочный договор по соглашению сторон (статья 59 ТК). Срок и причину срочности впишите в договор, иначе он считается бессрочным.</p>
+          <p>Можно взять типовую форму для микропредприятий (постановление Правительства № 858) и не писать внутренние положения. В договоре укажите часовую ставку, порядок учёта рабочего времени и условия оплаты труда.</p>
+          <p>Оплату рассчитывайте по табелю рабочего времени.</p>
+          <p>В тот же день: приказ о приёме и вводный инструктаж по охране труда под подпись. Инструктаж - это короткий рассказ о правилах безопасности и запись в журнале, 10-15 минут.</p>
+        </div></li>
+        <li><div class="date">07.12 <small>понедельник</small></div><div class="what">
+          <p><span class="tag ip">вы</span><b>Сведения о приёме в Социальный фонд (ЕФС-1, подраздел 1.1).</b> Не позже следующего рабочего дня после приказа. По ним фонд сам поставит вас на учёт как работодателя.</p>
+        </div></li>
+        <li><div class="date">к первой работе</div><div class="what">
+          <p><span class="tag ip">вы</span><span class="tag emp">специалисты</span><b>Музыканты и руководители других коллективов: почасовая оплата.</b></p>
+          <p>Расценки за конкретные действия (занятие, репетиция, постановка, песня, концерт) прописываются в договоре. Каждый месяц акт выполненных работ под подпись. Выплата дважды в месяц, НДФЛ удерживаете, взносы 30,2% сверху, ЕФС-1 о приёме на следующий рабочий день.</p>
+          <p class="where">Продление: если следующий сезон идёт сразу, заключите дополнительное соглашение о новом сроке до окончания текущего. Много срочных договоров подряд на ту же работу суд может признать бессрочными. Обсудите это с юристом.</p>
+        </div></li>
+        <li><div class="date">к концерту</div><div class="what">
+          <p><span class="tag ip">вы</span><span class="tag emp">специалисты</span><b>Звукорежиссёр, фотограф, видеограф: самозанятые, оплата по отработанным часам.</b></p>
+          <p>Перед первой оплатой проверьте статус самозанятого на сайте ФНС (npd.nalog.ru/check-status). Договор оказания услуг на конкретный концерт: дата, площадка, что входит (звук; фото; видео и сроки сдачи материалов), сумма. После оплаты берите чек из «Моего налога». Налогов и отчётов с вашей стороны нет.</p>
+          <p class="where">Это законно, потому что работа разовая, без графика и подчинения, на каждой площадке отдельно. Руководителей и музыкантов коллективов это не касается: у них график, они по срочным трудовым договорам.</p>
+        </div></li>
+      </ol>
+    </section>
+
+    <section class="phase">
+      <h3>3. Набор через платные встречи <span>декабрь 2026 - январь 2027</span></h3>
+      <ol class="steps">
+        <li><div class="date">до рекламы</div><div class="what">
+          <p><span class="tag ip">вы</span><b>Маркировка рекламы.</b> Платная реклама и посты в пабликах получают метку erid через оператора рекламных данных. В VK Рекламе маркировка встроена.</p>
+        </div></li>
+        <li><div class="date">до рекламных размещений</div><div class="what">
+          <p><span class="tag ip">вы</span><b>Договоры по реферальной программе и рекламе.</b></p>
+          <p>В договоре укажите условия вознаграждения за рекомендацию, способ учёта продаж и сроки выплат.</p>
+          <p class="where">Рекламные размещения маркируются: метку erid получает тот, кто размещает, договоритесь об этом в договоре.</p>
+        </div></li>
+        <li><div class="date">до продаж</div><div class="what">
+          <p><span class="tag ip">вы</span><b>Оферта для участников.</b> Что входит в сезон, расписание, предоплата 5 000 ₽ при записи засчитывается в стоимость, условия возврата (возвращаете деньги за вычетом уже понесённых расходов), согласие на фото и видео.</p>
+        </div></li>
+        <li><div class="date">06.12, 13.12, 20.12, 27.12 <small>воскресенья</small></div><div class="what">
+          <p><span class="tag ip">вы</span><span class="tag emp">руководители</span><b>Платные встречи на 2 часа, всего 6 до старта:</b> на каждой разбираем две из 12 песен репертуара (лирическую и быструю), за шесть встреч весь репертуар, чай с печеньем, запись в хор с предоплатой 5 000 ₽. Билеты и предоплаты через Продамус с чеками.</p>
+          <p>Выручка от встреч включается в доход хора. Худруки получают оплату за часы работы на встречах.</p>
+          <p class="where">Деньги, полученные в декабре, - доход 2026 года для УСН.</p>
+        </div></li>
+        <li><div class="date">28.12 <small>понедельник</small></div><div class="what">
+          <p><span class="tag ip">вы</span><b>Взносы ИП за себя за 2026 год.</b> Пропорционально дням с регистрации: с 26.11 по 31.12 это около 5 660 ₽.</p>
+        </div></li>
+        <li><div class="date">до конца года</div><div class="what">
+          <p><span class="tag ip">вы</span><b>НДФЛ с декабрьской зарплаты.</b> За 23-31 декабря уведомление и оплата не позже последнего рабочего дня года.</p>
+        </div></li>
+        <li><div class="date">05.01 и 10.01 <small>вторник и воскресенье</small></div><div class="what">
+          <p><span class="tag ip">вы</span><span class="tag emp">руководители</span><b>Пятая и шестая встречи после праздников.</b> Если набор не закрыт, добавляем встречи 11-16.01.</p>
+        </div></li>
+      </ol>
+    </section>
+
+    <section class="phase">
+      <h3>4. Сезон и концерт <span>17 января - 21 апреля 2027</span></h3>
+      <ol class="steps">
+        <li><div class="date">17.01 <small>воскресенье</small></div><div class="what"><p><b>Старт сезона.</b> Блок 3 месяца: репетиции по воскресеньям, концерт в воскресенье 18 апреля.</p></div></li>
+        <li><div class="date">25.01 <small>понедельник</small></div><div class="what">
+          <p><span class="tag ip">вы</span><b>Отчёты за 2026 год:</b> расчёт по страховым взносам (РСВ), ЕФС-1 подраздел 1.2 (взносы на травматизм), персонифицированные сведения за декабрь, уведомление о взносах за декабрь.</p>
+          <p class="where">28.01: оплата взносов за декабрь единым налоговым платежом.</p>
+        </div></li>
+        <li><div class="date">25.02 <small>четверг</small></div><div class="what"><p><span class="tag ip">вы</span><b>6-НДФЛ за 2026 год.</b></p></div></li>
+        <li><div class="date">март</div><div class="what">
+          <p><span class="tag ip">вы</span><b>Концерт: зал, договор с РАО, аренда инструментов с доставкой, договоры со звукорежиссёром, фотографом и видеографом.</b></p>
+          <p>Если у площадки нет своего договора с РАО, его заключаете вы. ВОИС нужен, только если звучат фонограммы. Инструменты берите по договору проката у компании, с актом приёма и возврата.</p>
+        </div></li>
+        <li><div class="date">с 18.03 <small>за месяц до конца</small></div><div class="what">
+          <p><span class="tag ip">вы</span><span class="tag emp">руководители</span><b>Набор в следующий сезон.</b> Реклама, рекомендации, платные встречи и предоплаты. Встречи проходят в рамках текущих договоров.</p>
+        </div></li>
+        <li><div class="date">до 18.04</div><div class="what">
+          <p><span class="tag ip">вы</span><b>Решить по каждому договору: продлеваем или заканчиваем.</b></p>
+          <p>Продолжаете в следующем сезоне: подпишите дополнительное соглашение о новом сроке до 21.04. Тогда нет увольнения и компенсации отпуска, отпуск копится дальше. Заканчиваете: письменно предупредите не позже 18.04, за 3 календарных дня до окончания. Без предупреждения договор становится бессрочным.</p>
+        </div></li>
+        <li><div class="date">18.04 <small>воскресенье</small></div><div class="what">
+          <p><b>Общий концерт всех коллективов.</b> После него отчёт в РАО со списком произведений и оплата.</p>
+        </div></li>
+        <li><div class="date">19-20.04</div><div class="what">
+          <p><span class="tag ip">вы</span><span class="tag emp">руководители</span><b>Подсчёт дохода организатора после расходов и налогов.</b></p>
+        </div></li>
+        <li><div class="date">21.04 <small>среда</small></div><div class="what">
+          <p><span class="tag ip">вы</span><span class="tag emp">руководители</span><b>При окончании договора - расчёт:</b> зарплата за отработанное время и компенсация за неиспользованный отпуск. Приказ об увольнении по окончании срока, сведения о трудовой деятельности (СТД-Р), справка о заработке для пособий и справка о доходах.</p>
+          <p class="where">22.04: ЕФС-1 подраздел 1.1 «увольнение» для тех, кто ушёл.</p>
+        </div></li>
+        <li><div class="date">26.04 <small>понедельник</small></div><div class="what">
+          <p><span class="tag ip">вы</span><b>Отчёты за I квартал 2027:</b> РСВ, 6-НДФЛ, ЕФС-1 подраздел 1.2, уведомление об авансе УСН. <b>Декларация УСН за 2026 год.</b></p>
+          <p class="where">28.04: оплата аванса УСН за I квартал и налога УСН за 2026 год.</p>
+        </div></li>
+        <li><div class="date">01.07.2027</div><div class="what"><p><span class="tag ip">вы</span><b>Взнос 1% с дохода за 2026 год свыше 300 тыс. ₽,</b> если он был.</p></div></li>
+        <li><div class="date">до 01.12.2027</div><div class="what">
+          <p><span class="tag ip">вы</span><b>Специальная оценка условий труда (СОУТ).</b></p>
+          <p>Это обязательная проверка рабочих мест, которую проводит аккредитованная компания. Для работодателя с сотрудниками она обязательна в течение года с появления рабочих мест. Стоит обычно несколько тысяч рублей за место, делается раз в 5 лет. Если её не сделать, ИП грозит штраф 5-10 тыс. ₽. В смету она не включена по вашему решению, но обязанность остаётся.</p>
+        </div></li>
+      </ol>
+    </section>
+
+    <section class="phase reg">
+      <h3>Каждый месяц, пока есть работники</h3>
+      <div class="card tbl">
+        <table>
+          <thead><tr><th>Срок</th><th>Что</th></tr></thead>
+          <tbody>
+            <tr><td>по договору, 2 раза</td><td>Зарплата работникам: аванс и расчёт. НДФЛ удерживаете при каждой выплате.</td></tr>
+            <tr><td>до 25-го</td><td>Уведомление об НДФЛ (за период с 23-го прошлого месяца по 22-е текущего) и о взносах за прошлый месяц. Персонифицированные сведения о работниках в ФНС.</td></tr>
+            <tr><td>до 28-го</td><td>Оплата НДФЛ и взносов единым налоговым платежом.</td></tr>
+            <tr><td>при приёме или увольнении</td><td>ЕФС-1 подраздел 1.1, на следующий рабочий день.</td></tr>
+            <tr><td>раз в квартал, до 25-го</td><td>РСВ, 6-НДФЛ, ЕФС-1 подраздел 1.2, уведомление об авансе УСН. Оплата аванса до 28-го.</td></tr>
+            <tr><td>раз в год</td><td>Декларация УСН до 25 апреля, взносы ИП за себя до 28 декабря, 1% до 1 июля.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="phase">
+      <h3>Какие документы от кого</h3>
+      <div class="docs">
+        <div class="card"><h2>Вы (ИП)</h2><ul>
+          <li>Паспорт, ИНН, СНИЛС</li>
+          <li>Р21001 и 26.2-1 при регистрации</li>
+          <li>Уведомление в Роскомнадзор</li>
+          <li>Срочные трудовые договоры, приказы о приёме, премии, увольнении</li>
+          <li>Журнал вводного инструктажа</li>
+          <li>Оферта для участников, политика данных</li>
+          <li>Договоры аренды залов и проката инструментов, договор с РАО</li>
+        </ul></div>
+        <div class="card"><h2>Каждый работник</h2><ul>
+          <li>Паспорт, СНИЛС, ИНН</li>
+          <li>Диплом или документ о квалификации, если нужен для работы</li>
+          <li>Реквизиты карты для зарплаты</li>
+          <li>Согласие на обработку персональных данных</li>
+          <li>Заявление на детский вычет по НДФЛ, если есть дети</li>
+          <li>Трудовая книжка не нужна при совместительстве</li>
+          <li>Справка о несудимости, только если в коллективе будут несовершеннолетние</li>
+        </ul></div>
+        <div class="card"><h2>Участники</h2><ul>
+          <li>Принятие оферты при оплате</li>
+          <li>Согласие на обработку данных</li>
+          <li>Согласие на фото и видео</li>
+        </ul></div>
+        <div class="card"><h2>Арендодатели</h2><ul>
+          <li>Договор аренды зала или проката инструментов</li>
+          <li>Счёт, акт или чек на каждую оплату</li>
+          <li>Если арендодатель обычный человек без статуса ИП или самозанятого, вы удерживаете с оплаты НДФЛ 13%</li>
+        </ul></div>
+      </div>
+    </section>
+
+    <section class="phase">
+      <h3>5. Новые коллективы <span>танцы, ансамбль и другие</span></h3>
+      <ol class="steps">
+        <li><div class="date">до набора</div><div class="what">
+          <p><span class="tag ip">вы</span><b>Тот же ИП, коды ОКВЭД уже подходят.</b> Каждый коллектив - отдельный блок в смете и отдельная строка в учёте. Руководители по срочным трудовым договорам с оплатой за занятие и доп. работы.</p>
+        </div></li>
+        <li><div class="date">до первого занятия</div><div class="what">
+          <p><span class="tag ip">вы</span><b>Зал по почасовой аренде</b> и, если занятия под записи, договоры с РАО и ВОИС: ВОИС берёт плату за фонограммы, РАО за произведения.</p>
+        </div></li>
+      </ol>
+    </section>
+  </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  var VAC = 28 / 12 / 29.3, WK = 4.33, KEY = 'choir-budget-v10';
+  var AUSN_RATE = 8, AUSN_INJURY_2026 = 2959, MALINA_HOUR_RATE = 2500;
+  var G_DEF = {scS1:30, scS2:40, scS3:50, scConv:27, scShow:72, scCpl:450, scMMin:6, scMMax:8, scGuests:25, scGMax:30, scTpp:5, scTMin:100, scTMax:250, scAdsMin:20000, scAdsMax:50000, season:3, prep:1, tax:6, ipYear:57390, fee:3.5, contrib:30, injury:0.2, ndfl:13, netMode:'net',
+    taxMode:'ausn', ausnInjuryYear:AUSN_INJURY_2026,
+    osnoVatRate:22, osnoVatShare:100, osnoVatInput:0, osnoNonDeductible:0,
+    osnoOtherBase:0, osnoPriorProfit:0, osnoIpYear:61154, osnoIpExtraCap:342923,
+    acct:10000, site:3000, bot:5000, otherServ:2000,
+    myRate:1000, wSiteBuild:40, wSiteSup:4, wBotBuild:30, wBotSup:4, wAcct:12, wHire:10, wConcert:25, wPartners:4, gAds:14, gChat:14, gPrep:5,
+    mkSite:30000, mkBot:50000, mkSup:5000, mkSmm:20000, mkOffice:10000, mkAdminH:400, mkEvent:40000, wRef:8, mkRef:10000, mkTeachH:2500, mkSong:1000, mkSongHours:3, mkVer:3, songsVer:1, treatsVer:1, baseVer:7};
+  var MARKET_FIELDS = [
+    ['mkSite','Сайты под ключ','₽ разово',1000,'лендинг у фрилансера: обычно 10-40 тыс. ₽'],
+    ['mkBot','Бот с ИИ-ассистентом под ключ','₽ разово',1000,'готовый бот с настройкой: от 30-50 тыс. ₽'],
+    ['mkSup','Поддержка сайтов и бота','₽ в месяц',500,'поддержка бота: от 5 тыс. ₽ в месяц'],
+    ['mkSmm','Таргет и соцсети для всех коллективов','₽ в месяц',1000,'SMM: медиана около 20 тыс. ₽ в месяц'],
+    ['mkOffice','Юридические и финансовые вопросы','₽ в месяц',500,'договоры, кадры, налоги, отчёты, контроль бухгалтера: от 5-14 тыс. ₽ в месяц'],
+    ['mkAdminH','Администратор','₽ в час',50,'обычно 250-800 ₽ в час'],
+    ['mkRef','Продвижение по рекомендациям','₽ в месяц',1000,'обычно процент со сделок; здесь условная сумма'],
+    ['mkEvent','Организация концерта','₽ за концерт',1000,'концертный директор: 70 тыс. ₽ за 2 месяца работы'],
+    ['mkTeachH','Руководитель коллектива на рынке','₽ в час',100,'ставка руководителя коллектива'],
+    ['mkSong','Аранжировка и запись разбора на рынке','₽ за песню',500,'с помощью ИИ, как у вас в работе'],
+    ['mkSongHours','Часов на одну песню','ч',0.5,'аранжировка и запись разбора']
+  ];
+  var CONCERT_WORK = [['sound','Звукорежиссёр',10000], ['photo','Фотограф',10000], ['video','Видеограф',10000], ['helpers','Помощники: билетёр, гардероб',4000]];
+  var C_DEF = {tix:150, tixPrice:700, cHours:6, hall:40000, instr:0, instrDel:1000, ads:10000, rao:5, genRep:10000, gear:0, print:3000, decor:3000, food:3000, transport:2000};
+  CONCERT_WORK.forEach(function(work){
+    C_DEF[work[0] + 'Hours'] = C_DEF.cHours;
+    C_DEF[work[0] + 'HourRate'] = work[2] / C_DEF.cHours;
+  });
+  var BASE = {n:0, price:18000, prepay:5000, meetings:4, mGuests:15, mPrice:500, mHours:2, mTreats:3000,
+    kind:'other', recruitHourRate:MALINA_HOUR_RATE, lessonHourRate:MALINA_HOUR_RATE,
+    directorConcertHours:0, directorConcertHourRate:MALINA_HOUR_RATE, directorExtraHours:0, directorExtraHourRate:MALINA_HOUR_RATE,
+    pieces:0, pieceRate:2000, otherHours:0, otherHourRate:MALINA_HOUR_RATE, teachers:1, lessons:12, lessonHours:2, rate:1000, mRate:1000,
+    songs:0, songPrice:1000, musicians:0, musReh:0, musRehHours:2, musRehHourRate:1250, musConcertHours:6, musConcertHourRate:5000/6,
+    instrTimes:0, instrPrice:3000, instrDel:1000, ads:20000, startup:5000, licence:0, earlyDisc:0, earlyShare:0, friendDisc:0, friendShare:0, openEv:0, mCredit:0, photoS:0,
+    wAds:6, wChat:6, wPrep:2, wInstr:0, refShare:0, refPct:10};
+
+  var OSNO_FIELDS = [
+    ['osnoVatRate','Ставка НДС','%',1,'стандартная ставка 22%; цены в смете уже включают НДС'],
+    ['osnoVatShare','Облагаемая доля выручки','%',1,'100% - вся выручка. Для подтверждённого освобождения укажите 0%'],
+    ['osnoVatInput','Входной НДС к вычету','₽ за цикл',1,'подтверждённый НДС в составе уже введённых расходов; вычет в модели ограничен начисленным НДС'],
+    ['osnoNonDeductible','Расходы без налогового вычета','₽ за цикл',1,'из уже введённых в смету расходов'],
+    ['osnoOtherBase','База НДФЛ вне этого расчёта','₽ за год',1000,'доходы основной шкалы за тот же календарный год, включая уже учтённую базу ИП'],
+    ['osnoPriorProfit','Прибыль ИП вне этого цикла','₽ за год',1000,'для расчёта 1%: после расходов и до взносов ИП за себя'],
+    ['osnoIpYear','Фиксированные взносы ИП','₽ в год',1,'61 154 ₽ на 2027 год; в смете учитывается часть за месяцы цикла'],
+    ['osnoIpExtraCap','Максимум дополнительного взноса 1%','₽ в год',1,'342 923 ₽ на 2027 год']
+  ];
+
+  var G_FIELDS = [
+    ['season','Сезон','мес',1,'блок занятий; по нему считаются РАО и ВОИС'],
+    ['prep','Подготовительный период','мес',0.5,'декабрь: набор; общие расходы и ваша работа идут и в нём'],
+    ['tax','УСН «доходы»','%',0.5],
+    ['ipYear','Взносы ИП за себя','₽ в год',10,'57 390 ₽ на 2026 год'],
+    ['fee','Комиссия Продамуса','%',0.1,'сверьте со своим тарифом'],
+    ['contrib','Страховые взносы за работников','%',0.1],
+    ['injury','Взносы на травматизм','%',0.1],
+    ['ndfl','НДФЛ работников','%',1]
+  ];
+  var SERV_FIELDS = [
+    ['acct','Бухгалтер на аутсорсе','₽ в месяц',500],
+    ['site','Сайты: подписки и хостинг','₽ в месяц',100,'только оплата сервисов, создание - ваша работа ниже'],
+    ['bot','Бот: платформа, ИИ-модель, рассылки','₽ в месяц',100,'впишите свои тарифы'],
+    ['otherServ','Прочие сервисы','₽ в месяц',100,'таблицы, связь, CRM, автопостинг 500-1 500 ₽']
+  ];
+  var ME_FIELDS = [
+    ['myRate','Оценка вашего часа','₽',100,'только для подсчёта, в расходы не идёт'],
+    ['wSiteBuild','Сайты: создание','часов разово',1],
+    ['wSiteSup','Сайты: поддержка и обновления','ч в месяц',1],
+    ['wBotBuild','Бот с ИИ-ассистентом: создание','часов разово',1],
+    ['wBotSup','Бот: поддержка и настройка ответов','ч в месяц',1],
+    ['wAcct','Юридические и финансовые вопросы','ч в месяц',1,'ИП, договоры, кадры, налоги, отчёты, касса, бухгалтер'],
+    ['wHire','Поиск специалистов и залов','ч за сезон',1],
+    ['wConcert','Организация концерта','ч за сезон',1,'площадка, билеты, РАО, подрядчики'],
+    ['wRef','Реферальная программа и рекламные размещения','ч в месяц',1,'рекламные договоры, ссылки, отчёты по выплатам'],
+    ['gAds','Реклама: площадки, создание, размещение','ч в месяц',1,'в среднем за цикл; в месяц набора 12-15 ч в неделю на рекламу и переписку'],
+    ['gChat','Переписка, запись, напоминания','ч в месяц',1,'для всех коллективов'],
+    ['gPrep','Закупки, подготовка встреч и занятий','ч в месяц',1,'для всех коллективов'],
+    ['wPartners','Смета и отчёт по хору «Малина»','ч за сезон',1,'доходы, расходы и итог']
+  ];
+  var CONCERT_FIELDS = [
+    ['tix','Продано билетов','шт на концерт',10,'реально 100-250'],
+    ['tixPrice','Цена билета','₽',50],
+    ['cHours','Длительность концертного дня','ч',0.5,'с саундчеком; для учёта работы'],
+    ['hall','Аренда зала','₽ за концерт',1000],
+    ...CONCERT_WORK.flatMap(function(work){
+      return [[work[0] + 'Hours', work[1] + ' · рабочие часы','ч за концерт',0.5],
+        [work[0] + 'HourRate', work[1] + ' · ставка','₽ в час',0.01]];
+    }),
+    ['instr','Аренда инструментов','₽',500,'арендуете вы'],
+    ['instrDel','Доставка инструментов','₽',500],
+    ['ads','Доп. реклама концерта','₽',500],
+    ['genRep','Генеральная репетиция на площадке','₽',500,'аренда зала на 2-3 часа'],
+    ['gear','Звуковая аппаратура','₽',500,'0, если есть у площадки'],
+    ['print','Печать: афиши, программки','₽',500],
+    ['decor','Оформление сцены, цветы','₽',500],
+    ['food','Вода и перекус для участников','₽',500],
+    ['transport','Транспорт и логистика','₽',500],
+    ['rao','Отчисления РАО','% билетов',0.5]
+  ];
+  function collSections(c){
+    var isChoir = isVocal(c);
+    var s = [
+      {t:'Участники и цена', f:[
+        ['n','Участников','чел',1,'0, пока коллектив не запущен'],
+        ['price','Абонемент на сезон','₽ с человека',500],
+        ['prepay','Предоплата при записи','₽',500,'входит в абонемент'],
+        ['earlyDisc','Скидка за раннюю запись','₽',500,'до 17.01'],
+        ['earlyShare','Записались рано','% участников',5],
+        ['friendDisc','Скидка «Приди с другом»','₽ каждому',500],
+        ['friendShare','Пришли с другом','% участников',5],
+        ['mCredit','Билет встречи засчитан в абонемент','% участников',5,'кто оплатил предоплату в день встречи']
+      ]},
+      {t:'Набор через платные встречи', f:[
+        ['meetings','Встреч','шт',1,'всегда 4-6 за месяц до старта сезона'],
+        ['mGuests','Гостей на встрече','чел',1,'20-30'],
+        ['mPrice','Билет на встречу','₽',50],
+        ['mHours','Длительность встречи','ч',0.5],
+        ['mRate','Аренда зала на встречах','₽ в час',100],
+        ['mTreats','Чай и печенье','₽ за встречу',100,'сумма на одну встречу целиком']
+      ]}
+    ];
+    var leaderFields = [
+      ['teachers',isMalina(c) ? 'Художественных руководителей' : 'Руководителей','чел',1],
+      ['recruitHourRate','Ставка в час на встречах набора','₽ в час одному',100],
+      ['lessonHourRate','Ставка в час на занятиях в сезоне','₽ в час одному',100,'на руки или до НДФЛ']
+    ];
+    leaderFields.push(
+      ['directorConcertHours','Концертные часы одного руководителя','ч за сезон',0.25],
+      ['directorConcertHourRate','Ставка руководителя на концерте','₽ в час',0.01],
+      ['directorExtraHours','Дополнительные часы одного руководителя','ч за сезон',0.25,'подготовка и другая работа'],
+      ['directorExtraHourRate','Ставка руководителя за дополнительную работу','₽ в час',0.01]
+    );
+    if (c.kind === 'dance') leaderFields.push(
+      ['pieces','Танцевальных номеров за сезон','шт',1],
+      ['pieceRate','Ставка за постановку номера','₽ за номер',0.01]
+    );
+    s.push({t:(isMalina(c) ? 'Художественные руководители' : 'Руководители') + ', срочный трудовой договор', f:leaderFields});
+    s.push({t:'Занятия и зал', f:[
+      ['lessons','Занятий за сезон','шт',1],
+      ['lessonHours','Длительность занятия','ч',0.25],
+      ['rate','Аренда зала на занятиях','₽ в час',100]
+    ]});
+    if (isChoir) s.push({t:'Репертуар', f:[
+      ['songs','Аранжировка и запись разбора','песен за сезон',1, 'количество песен на сезон'],
+
+      ['songPrice','Ставка за песню','₽ за песню',0.01,'если заказываете аранжировку отдельно']
+    ]});
+    s.push(
+      {t:'Музыканты коллектива, срочный договор', f:[
+        ['musicians','Музыкантов','чел',1],
+        ['musReh','Репетиций с музыкантами','за сезон',1],
+        ['musRehHours','Часов музыканта на репетиции','ч на репетицию',0.25],
+        ['musRehHourRate','Ставка музыканта на репетициях','₽ в час одному',0.01],
+        ['musConcertHours','Часов музыканта на концерте','ч за сезон',0.25],
+        ['musConcertHourRate','Ставка музыканта на концерте','₽ в час одному',0.01]
+      ]},
+      {t:'Инструменты, которые арендуете вы', f:[
+        ['instrTimes','Сколько раз за сезон','раз',1,'для занятий и репетиций'],
+        ['instrPrice','Аренда за раз','₽',100,'барабанная установка и т. п.'],
+        ['instrDel','Доставка за раз','₽',100]
+      ]},
+      {t:'Реклама и расходники', f:[
+        ['ads','Реклама набора','₽ за сезон',1000,'от 20 до 50 тыс. ₽ на коллектив; основное продвижение органическое'],
+        ['refShare','Участников по реферальным ссылкам','%',5,'по реферальным ссылкам'],
+        ['refPct','Вознаграждение за рекомендацию','% с абонемента',1],
+        ['startup','Расходники на старте','₽',500],
+        ['openEv','Открытые вечера и флешмобы','₽ за сезон',500,'печать, чай, реквизит для вирусных роликов'],
+        ['photoS','Фото- и видеосессия участников в сезоне','₽ за сезон',500,'на 2-3-й репетиции, самозанятые; концертная съёмка считается отдельно'],
+        ['licence','Музыка в записи: РАО и ВОИС','₽ в месяц',500,'0, если музыка живая']
+      ]}
+    );
+    return s;
+  }
+
+  var seq = 0;
+  function newId(){ seq++; return 'k' + Date.now().toString(36) + seq; }
+  var BASE_NAMES = {malina:'Малина', choir:'Хор', dance:'Танцевальный коллектив', ensemble:'Инструментальный ансамбль', other:'Коллектив'};
+  function kindOf(c){ return c.kind || 'other'; }
+  function isMalina(c){ return c.kind === 'malina'; }
+  function isVocal(c){ return isMalina(c) || c.kind === 'choir'; }
+  function inputNumber(key, value){ return (key.endsWith('HourRate') || key === 'pieceRate' || key === 'songPrice') && Number.isFinite(value) ? Number(value.toFixed(2)) : value; }
+  function migrateHourly(result, source, previous, hoursKey, rateKey, duration){
+    if (!Number.isFinite(source[rateKey]) && Number.isFinite(source[previous])){
+      var hours = source[hoursKey] > 0 ? source[hoursKey] : duration;
+      result[hoursKey] = hours > 0 ? hours : 1;
+      result[rateKey] = source[previous] / result[hoursKey];
+    }
+    delete result[previous];
+  }
+  function readConcert(c){
+    var result = Object.assign({}, C_DEF, c);
+    CONCERT_WORK.forEach(function(work){
+      var key = work[0];
+      migrateHourly(result, c, key, key + 'Hours', key + 'HourRate', result.cHours);
+    });
+    return result;
+  }
+  function readCollective(c, concert){
+    concert = concert || C_DEF;
+    var result = Object.assign({}, BASE, c);
+    if (c.type === 'share'){
+      result.type = 'paid';
+      result.kind = 'malina';
+      result.teachers = typeof c.partners === 'number' && c.partners >= 0 ? c.partners : 2;
+      result.directorConcertHours = 0;
+      result.directorExtraHours = 0;
+      result.songPrice = 0;
+      if (result.name === 'Хор') result.name = 'Малина';
+      delete result.partners;
+      delete result.concertRate;
+    }
+    function rate(key, duration){
+      if (Number.isFinite(c[key]) && c[key] >= 0) return c[key];
+      if (c.type !== 'share' && isMalina(result) && Number.isFinite(c.directorHourRate) && c.directorHourRate >= 0) return c.directorHourRate;
+      if (!isMalina(result) && Number.isFinite(c.lessonRate) && c.lessonRate >= 0 && duration > 0) return c.lessonRate / duration;
+      return MALINA_HOUR_RATE;
+    }
+    result.recruitHourRate = rate('recruitHourRate', result.mHours);
+    result.lessonHourRate = rate('lessonHourRate', result.lessonHours);
+    delete result.directorHourRate;
+    delete result.lessonRate;
+    if (!Number.isFinite(c.directorConcertHourRate)) result.directorConcertHourRate = result.lessonHourRate;
+    if (!Number.isFinite(c.directorExtraHourRate)) result.directorExtraHourRate = result.lessonHourRate;
+    migrateHourly(result, c, 'musRehFee', 'musRehHours', 'musRehHourRate', result.lessonHours);
+    migrateHourly(result, c, 'musConcertFee', 'musConcertHours', 'musConcertHourRate', concert.cHours);
+    if (c.type !== 'share' && !Number.isFinite(c.songPrice) && Number.isFinite(c.arrHours) && Number.isFinite(c.arrHourRate)){
+      result.songPrice = c.arrHours * c.arrHourRate;
+    }
+    if (!Number.isFinite(c.pieceRate) && Number.isFinite(c.pieceHours) && Number.isFinite(c.pieceHourRate)){
+      result.pieceRate = c.pieceHours * c.pieceHourRate;
+    }
+    ['arrHours', 'arrHourRate', 'pieceHours', 'pieceHourRate'].forEach(function(key){ delete result[key]; });
+    if (!Number.isFinite(c.otherHours) && c.extra > 0) result.otherHours = c.extra / (result.otherHourRate || MALINA_HOUR_RATE);
+    delete result.extra;
+    if (typeof result.name === 'string' && result.name.startsWith('Брусника')) result.name = 'Малина' + result.name.slice(8);
+    if (!result.kind || result.kind === 'other'){
+      if (/^Танцевальн/.test(result.name || '')) result.kind = 'dance';
+      else if (/^Инструментальн/.test(result.name || '')) result.kind = 'ensemble';
+    }
+    return result;
+  }
+  function readCollectives(list, concert){
+    return list.filter(function(c){ return c && c.id && (c.type === 'share' || c.type === 'paid'); })
+      .map(function(c){ return readCollective(c, concert); });
+  }
+  function readGeneral(g){
+    var values = Object.assign({}, G_DEF, g);
+    values.taxMode = ['ausn', 'osno'].includes(g.taxMode) ? g.taxMode : 'usn';
+    OSNO_FIELDS.forEach(function(f){
+      if (!Number.isFinite(values[f[0]]) || values[f[0]] < 0) values[f[0]] = G_DEF[f[0]];
+    });
+    return values;
+  }
+  function mk(type, name, o){ return Object.assign({id:newId(), type:type, name:name}, BASE, o || {}); }
+  function defaults(){
+    return {g:Object.assign({}, G_DEF), concert:Object.assign({}, C_DEF), list:[
+      mk('paid','Малина',{kind:'malina', mPrice:1000, mCredit:60, photoS:10000, earlyDisc:1500, earlyShare:40, friendDisc:2000, friendShare:25, openEv:8000, refShare:20, n:30, price:18000, prepay:5000, meetings:6, mGuests:25, mHours:2, mTreats:3000, teachers:2, lessons:12, lessonHours:2, rate:1000, songs:15, songPrice:0, musicians:2, musReh:4, instrTimes:0, instrPrice:3000, instrDel:1000, ads:50000, startup:10000, licence:0, wAds:8, wChat:8, wPrep:4, wInstr:1}),
+      mk('paid','Танцевальный коллектив',{kind:'dance', n:0, price:18000, prepay:5000, meetings:4, mGuests:15, teachers:1, pieces:5, lessons:12, lessonHours:2, rate:1000, ads:20000, startup:5000, licence:2000, wAds:6, wChat:6, wPrep:2, wInstr:0}),
+      mk('paid','Инструментальный ансамбль',{kind:'ensemble', n:0, price:18000, prepay:5000, meetings:4, mGuests:12, teachers:1, lessons:12, lessonHours:2, rate:1000, instrTimes:0, instrPrice:3000, instrDel:1000, ads:20000, startup:5000, wAds:6, wChat:6, wPrep:2, wInstr:2})
+    ]};
+  }
+  function load(){
+    try {
+      var s = JSON.parse(localStorage.getItem(KEY) || 'null');
+      if (s && s.g && s.concert && Array.isArray(s.list)){
+        var oldMk = s.g.mkVer, oldSongs = s.g.songsVer, oldTreats = s.g.treatsVer, oldBase = s.g.baseVer;
+        s.g = readGeneral(s.g);
+        if (s.concert.photo === 8000 && s.concert.video === 15000){ s.concert.photo = 10000; s.concert.video = 10000; }
+        s.concert = readConcert(s.concert);
+        s.list = readCollectives(s.list, s.concert);
+        s.ui = s.ui && typeof s.ui === 'object' ? s.ui : {};
+        if (!(oldTreats >= 1)) s.list.forEach(function(c){ c.mTreats = Math.round(c.mTreats * (c.mGuests || 0)); });
+        if (!(oldBase >= 2)) s.list.forEach(function(c){ if (isMalina(c)){ if (c.meetings === 4 && c.mGuests === 20){ c.meetings = 5; c.mGuests = 25; } if (c.ads === 30000) c.ads = 70000; } });
+        if (!(oldBase >= 3)) s.list.forEach(function(c){ if (isMalina(c) && c.ads === 70000) c.ads = 50000; if (c.kind === 'ensemble' && c.ads === 15000) c.ads = 20000; });
+        if (!(oldBase >= 4)){
+          s.list.forEach(function(c){ if (isMalina(c)){ c.earlyDisc = 1500; c.earlyShare = 40; c.friendDisc = 1000; c.friendShare = 25; c.openEv = 8000; if (c.mPrice === 500) c.mPrice = 1000; } });
+          if (s.g.gAds === 8) s.g.gAds = 14; if (s.g.gChat === 8) s.g.gChat = 14; if (s.g.gPrep === 4) s.g.gPrep = 5; if (s.g.otherServ === 1000) s.g.otherServ = 2000;
+        }
+        if (!(oldBase >= 5)) s.list.forEach(function(c){ if (isMalina(c) && !c.mCredit) c.mCredit = 60; });
+        if (!(oldBase >= 6)) s.list.forEach(function(c){ if (isMalina(c) && !c.photoS) c.photoS = 10000; });
+        if (!(oldBase >= 7)) s.list.forEach(function(c){ if (isMalina(c)){ if (c.friendDisc === 1000) c.friendDisc = 2000; if (c.meetings === 5) c.meetings = 6; } }); if (!(oldBase >= 7)){ s.g.scMMin = 6; s.g.scMMax = 8; if (s.g.scS2 === 45) s.g.scS2 = 40; if (s.g.scS3 === 60) s.g.scS3 = 50; }
+        s.g.baseVer = G_DEF.baseVer;
+        if (!(oldSongs >= 1)) s.list.forEach(function(c){ if (isMalina(c) || c.kind === 'choir') c.songs = 15; });
+        if (!(oldMk >= 3)) ['mkSite','mkBot','mkSup','mkSmm','mkOffice','mkAdminH','mkRef','mkEvent','mkTeachH','mkSong','mkSongHours','mkVer'].forEach(function(k){ s.g[k] = G_DEF[k]; });
+        return s;
+      }
+    } catch(e){}
+    return defaults();
+  }
+  var state = load();
+  if (!state.ui) state.ui = {};
+  var viewingLink = false;
+  function save(){ if (viewingLink) return; try { localStorage.setItem(KEY, JSON.stringify(state)); } catch(e){} }
+  // Сворачивание общих блоков и карточек итогов
+  document.addEventListener('click', function(e){
+    var b = e.target.closest ? e.target.closest('[data-fold-key],[data-fold-all]') : null; if (!b) return;
+    state.ui = state.ui || {};
+    if (b.dataset.foldAll){
+      var f = b.dataset.foldAll === '1';
+      ['r_me', 'r_concert', 'r_taxes', 'r_notes'].concat(state.list.map(function(c){ return 'r_' + c.id; })).forEach(function(k){ state.ui[k] = f; });
+      save(); renderResults(); return;
+    }
+    var key = b.dataset.foldKey; state.ui[key] = !state.ui[key]; save();
+    var box = b.closest('.foldable'); if (box) box.classList.toggle('folded', state.ui[key]);
+    b.setAttribute('aria-expanded', String(!state.ui[key]));
+  });
+
+  function esc(s){ return String(s).replace(/[&<>"]/g, function(ch){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]; }); }
+  function rowHtml(id, f, val){
+    return '<div class="row"><label for="' + id + '">' + f[1] + (f[4] ? '<small>' + f[4] + '</small>' : '') + '</label><div class="field"><input type="number" id="' + id + '" min="0" step="' + f[3] + '" inputmode="decimal" value="' + esc(inputNumber(f[0], val)) + '" data-k="' + f[0] + '"><span class="unit">' + f[2] + '</span></div></div>';
+  }
+  function isF(key){ return !!(state.ui && state.ui[key]); }
+  function fbtn(key){ return '<button type="button" class="tog" data-fold-key="' + key + '" aria-expanded="' + !isF(key) + '" title="Свернуть или развернуть">▾</button>'; }
+  function boxHtml(title, scope, fields, src, hint, extra, key){
+    return '<div class="box foldable' + (isF(key) ? ' folded' : '') + '" data-scope="' + scope + '"><div class="fhead">' + fbtn(key) + '<h3>' + title + '</h3></div><div class="fbody">' + (hint ? '<p class="hint">' + hint + '</p>' : '') + (extra || '') + fields.map(function(f){ return rowHtml(scope + '_' + f[0], f, src[f[0]]); }).join('') + '</div></div>';
+  }
+
+  var inputsEl = document.getElementById('inputs');
+  function collSummary(c){
+    return c.n > 0 ? ppl(c.n) + ' · ' + rub(c.price) + ' · ' + c.lessons + ' занятий' : 'не запущен';
+  }
+  function directorPaySummary(c){
+    return (isMalina(c) ? 'Одному худруку за репетицию (' : 'Одному руководителю за занятие (') + hrs(c.lessonHours) + ') - ' + rub(c.lessonHours * c.lessonHourRate) +
+      ', за встречу знакомства (' + hrs(c.mHours) + ') - ' + rub(c.mHours * c.recruitHourRate) + '.';
+  }
+  function renderInputs(){
+    var g = state.g;
+    var sel = '<div class="row"><label for="g_netMode">Ставки специалистов указаны<small>звукорежиссёр, музыканты, руководители за занятие, песни</small></label><div class="field"><select id="g_netMode" data-k="netMode"><option value="net"' + (g.netMode === 'net' ? ' selected' : '') + '>на руки</option><option value="gross"' + (g.netMode === 'gross' ? ' selected' : '') + '>до НДФЛ</option></select></div></div>';
+    var mode = '<div class="row"><label for="g_taxMode">Налоговый режим</label><div class="field"><select id="g_taxMode" data-k="taxMode"><option value="usn"' + (g.taxMode === 'usn' ? ' selected' : '') + '>УСН «доходы»</option><option value="ausn"' + (usesAusn(g) ? ' selected' : '') + '>АУСН «доходы» · ' + AUSN_RATE + '%</option><option value="osno"' + (usesOsno(g) ? ' selected' : '') + '>ОСНО · общая система</option></select></div></div>';
+    var fields = usesAusn(g) ? G_FIELDS.filter(function(f){ return !['tax', 'ipYear', 'contrib', 'injury'].includes(f[0]); })
+      .concat([['ausnInjuryYear','Фиксированный взнос на травматизм','₽ в год',1,'2 959 ₽ - ставка на 2026 год. В смете берётся доля за месяцы цикла.']]) :
+      usesOsno(g) ? G_FIELDS.filter(function(f){ return !['tax', 'ipYear'].includes(f[0]); }) : G_FIELDS;
+    var html = '<div class="part">Общее</div>'
+      + boxHtml('Сезон и налоги', 'g', fields, g, '', mode + sel, 'in_season')
+      + (usesOsno(g) ? boxHtml('ОСНО: НДС и годовая база ИП', 'g', OSNO_FIELDS, g, 'Плановая оценка на один цикл. Годовую базу НДФЛ и параметры взносов задавайте для расчётного года.', '', 'in_osno') : '')
+      + boxHtml('Общие расходы ИП', 'g', SERV_FIELDS, g, 'Делятся между коллективами по их доходам.', '', 'in_serv')
+      + boxHtml('Ваша общая работа', 'g', ME_FIELDS, g, 'Считается в часах, в расходы не идёт.', '', 'in_me')
+      + boxHtml('Ваша работа по рыночным ценам', 'g', MARKET_FIELDS, g, 'Сколько стоило бы заказать это на стороне. Это ориентиры, впишите цены, которые знаете. В расходы не идёт.', '', 'in_market')
+      + boxHtml('Общий концерт', 'concert', CONCERT_FIELDS, state.concert, 'Итог концерта распределяется между коллективами по числу участников. На одном концерте до 2 хоров и до 2 других коллективов: если коллективов больше, концертов станет несколько. Звукорежиссёр, фотограф и видеограф самозанятые, оплата по часам.', '', 'in_concert')
+      + '<div class="part">Коллективы</div>'
+      + '<div class="add"><button type="button" class="ghost" data-fold="1">Свернуть все</button><button type="button" class="ghost" data-fold="0">Развернуть все</button></div>';
+    state.list.forEach(function(c){
+      var folded = !!c.collapsed;
+      html += '<div class="box coll' + (folded ? ' folded' : '') + '" data-scope="c" data-cid="' + c.id + '"><div class="coll-head">'
+        + '<button type="button" class="tog" data-toggle="' + c.id + '" aria-expanded="' + (!folded) + '" aria-controls="' + c.id + '_body" title="Свернуть или развернуть">▾</button>'
+        + '<input type="text" id="' + c.id + '_name" value="' + esc(c.name) + '" data-k="name" aria-label="Название коллектива"><span class="chip">почасовая оплата</span><button type="button" class="ghost" data-duplicate="' + esc(c.id) + '">Дублировать</button><button type="button" class="ghost" data-remove="' + c.id + '">Убрать</button>'
+        + '<span class="sum" id="' + c.id + '_sum">' + collSummary(c) + '</span></div>'
+        + '<div class="coll-body" id="' + c.id + '_body"' + (folded ? ' hidden' : '') + '>';
+      collSections(c).forEach(function(sec){
+        html += '<div class="subh">' + sec.t + '</div>' + sec.f.map(function(f){ return rowHtml(c.id + '_' + f[0], f, c[f[0]]); }).join('');
+        if (sec.f.some(function(f){ return f[0] === 'lessonHourRate'; })) html += '<p class="hint" id="' + esc(c.id) + '_directorPay">' + directorPaySummary(c) + '</p>';
+      });
+      html += '</div></div>';
+    });
+    html += '<div class="add"><button type="button" data-add="malina">+ Хор «Малины»</button><button type="button" data-add="choir">+ Хор</button><button type="button" data-add="dance">+ Танцевальный коллектив</button><button type="button" data-add="ensemble">+ Инструментальный ансамбль</button><button type="button" data-add="other">+ Другой коллектив</button></div><p class="hint" style="font-size:12px;color:var(--muted);margin:0">Новый коллектив по направлению копирует условия последнего в этом направлении. «Дублировать» копирует настройки выбранного коллектива.</p>';
+    inputsEl.innerHTML = html;
+    document.querySelectorAll('[data-mode]').forEach(function(el){ el.hidden = el.dataset.mode !== g.taxMode; });
+  }
+  function onInput(e){
+    var t = e.target, k = t.dataset ? t.dataset.k : null;
+    if (!k) return;
+    var holder = t.closest('[data-scope]'); if (!holder) return;
+    var val;
+    if (t.type === 'text' || t.tagName === 'SELECT') val = t.value;
+    else { var x = parseFloat(String(t.value).replace(',', '.')); val = isFinite(x) && x >= 0 ? x : 0; if (k === 'songs' || k === 'n' || k === 'meetings' || k === 'lessons' || k === 'teachers') val = Math.round(val); }
+    var sc = holder.dataset.scope;
+    if (sc === 'g') state.g[k] = val;
+    else if (sc === 'concert') state.concert[k] = val;
+    else {
+      var c = state.list.filter(function(x){ return x.id === holder.dataset.cid; })[0];
+      if (c){
+        c[k] = val;
+        var sm = document.getElementById(c.id + '_sum'), pay = document.getElementById(c.id + '_directorPay');
+        if (sm) sm.textContent = collSummary(c);
+        if (pay) pay.textContent = directorPaySummary(c);
+      }
+    }
+    save(); renderResults();
+    if (k === 'taxMode'){
+      renderInputs();
+      document.getElementById('g_taxMode').focus({preventScroll:true});
+    }
+  }
+  inputsEl.addEventListener('input', onInput);
+  inputsEl.addEventListener('change', function(e){ if (e.target.tagName === 'SELECT') onInput(e); });
+  inputsEl.addEventListener('click', function(e){
+    var t = e.target.closest('button') || e.target;
+    var copiedId = '';
+    if (t.dataset.toggle){
+      var c = state.list.filter(function(x){ return x.id === t.dataset.toggle; })[0]; if (!c) return;
+      c.collapsed = !c.collapsed; save();
+      var box = t.closest('.coll'), body = document.getElementById(c.id + '_body');
+      if (box) box.classList.toggle('folded', c.collapsed);
+      if (body) body.hidden = c.collapsed;
+      t.setAttribute('aria-expanded', String(!c.collapsed));
+      return;
+    }
+    if (t.dataset.fold){
+      var f = t.dataset.fold === '1';
+      state.list.forEach(function(x){ x.collapsed = f; });
+      save(); renderInputs(); return;
+    }
+    if (t.dataset.remove){ state.list = state.list.filter(function(c){ return c.id !== t.dataset.remove; }); }
+    else if (t.dataset.duplicate){
+      var index = state.list.findIndex(function(c){ return c.id === t.dataset.duplicate; });
+      if (index < 0) return;
+      var copy = JSON.parse(JSON.stringify(state.list[index]));
+      copy.id = newId();
+      copy.name = (String(copy.name || '').trim() || 'Коллектив') + ' - копия';
+      state.list.splice(index + 1, 0, copy);
+      copiedId = copy.id;
+    }
+    else if (t.dataset.add){
+      // Новый блок повторяет условия последнего блока того же направления и получает следующий номер в нём
+      var addKind = t.dataset.add;
+      var same = state.list.filter(function(c){ return kindOf(c) === addKind; });
+      var base = BASE_NAMES[addKind] || 'Коллектив';
+      var nums = same.map(function(c){
+        var nm = String(c.name || '').trim();
+        if (nm === base) return 1;
+        var mm = nm.match(/\s(\d+)$/); return mm ? Number(mm[1]) : 1;
+      });
+      var next = nums.length ? Math.max.apply(null, nums) + 1 : 1;
+      var last = same[same.length - 1], blk;
+      if (last){
+        blk = JSON.parse(JSON.stringify(last));
+        blk.id = newId(); blk.collapsed = false;
+      } else {
+        var tmpl = defaults().list.filter(function(c){ return kindOf(c) === addKind; })[0];
+        if (addKind === 'choir') tmpl = mk('paid', base, {kind:'choir', n:20, teachers:2, songs:15, musicians:2, musReh:4, ads:20000, startup:10000});
+        blk = tmpl ? Object.assign({}, tmpl, {id:newId(), n: tmpl.n || 15}) : mk('paid', base, {kind:addKind, n:15});
+      }
+      blk.kind = addKind;
+      blk.name = next > 1 ? base + ' ' + next : base;
+      if (last) state.list.splice(state.list.indexOf(last) + 1, 0, blk);
+      else state.list.push(blk);
+    } else return;
+    save(); renderInputs(); renderResults();
+    if (copiedId){
+      var copyName = document.getElementById(copiedId + '_name');
+      copyName.focus();
+      copyName.select();
+    }
+  });
+
+  // ===== Расчёт =====
+  function usesAusn(g){ return g.taxMode === 'ausn'; }
+  function usesOsno(g){ return g.taxMode === 'osno'; }
+  function taxName(g){ return usesOsno(g) ? 'ОСНО' : usesAusn(g) ? 'АУСН' : 'УСН'; }
+  function taxRate(g){ return usesAusn(g) ? AUSN_RATE : g.tax; }
+  function taxDescription(g){
+    if (!usesOsno(g)) return taxName(g) + ' ' + pct(taxRate(g)) + '%';
+    return outputVatFraction(g) > 0 ? 'ОСНО · НДС ' + pct(g.osnoVatRate) + '% и НДФЛ' : 'ОСНО · НДФЛ, сценарий без НДС';
+  }
+  function payrollRate(g){ return usesAusn(g) ? 0 : (g.contrib + g.injury) / 100; }
+  function outputVatFraction(g){
+    return usesOsno(g) ? g.osnoVatRate / (100 + g.osnoVatRate) * Math.min(100, g.osnoVatShare) / 100 : 0;
+  }
+  function personalIncomeTax(base){
+    var lower = 0;
+    return [[2400000, 0.13], [5000000, 0.15], [20000000, 0.18], [50000000, 0.20], [Infinity, 0.22]].reduce(function(total, band){
+      var taxable = Math.max(0, Math.min(base, band[0]) - lower);
+      lower = band[0];
+      return total + taxable * band[1];
+    }, 0);
+  }
+  function osnoTaxes(res, g, months){
+    var active = res.filter(function(r){ return r.active; });
+    if (!active.length) return 0;
+    var income = active.reduce(function(sum, r){ return sum + r.I; }, 0);
+    var expenses = active.reduce(function(sum, r){ return sum + r.costs; }, 0);
+    var vatGross = income * outputVatFraction(g);
+    var vatCredit = Math.min(vatGross, expenses, g.osnoVatInput);
+    var vat = vatGross - vatCredit;
+    var nonDeductible = Math.min(Math.max(0, expenses - vatCredit), g.osnoNonDeductible);
+    var profitBeforeOwn = income - expenses - vat + nonDeductible;
+    function extraInsurance(profit){ return Math.min(g.osnoIpExtraCap, Math.max(0, profit - 300000) * 0.01); }
+    var extra = Math.max(0, extraInsurance(g.osnoPriorProfit + profitBeforeOwn) - extraInsurance(g.osnoPriorProfit));
+    var ownInsurance = g.osnoIpYear * months / 12 + extra;
+    var taxable = Math.max(0, profitBeforeOwn - ownInsurance);
+    var ndfl = personalIncomeTax(g.osnoOtherBase + taxable) - personalIncomeTax(g.osnoOtherBase);
+
+    // Annual tax is calculated once for the IP. Allocate income tax to profitable collectives.
+    var allocations = active.map(function(r){
+      var share = income > 0 ? r.I / income : r.w;
+      return {r:r, share:share, positive:Math.max(0, r.you - (vat + ownInsurance - nonDeductible) * share)};
+    });
+    var positive = allocations.reduce(function(sum, a){ return sum + a.positive; }, 0);
+    allocations.forEach(function(a){
+      var r = a.r;
+      r.osnoVatGross = vatGross * a.share;
+      r.osnoVatCredit = vatCredit * a.share;
+      r.osnoVat = vat * a.share;
+      r.osnoNdfl = ndfl * (positive > 0 ? a.positive / positive : a.share);
+      r.ipS = ownInsurance * a.share;
+      r.np += r.ipS;
+      var added = r.ipS + r.osnoVat + r.osnoNdfl;
+      r.taxes += added;
+      r.costs += added;
+      r.you -= added;
+    });
+    return ownInsurance;
+  }
+  function businessTaxRows(r, g){
+    if (usesOsno(g)) return [
+      {t:'НДС к уплате', s:rub(r.osnoVatGross) + ' начислено, вычет ' + rub(r.osnoVatCredit), v:rub(r.osnoVat)},
+      {t:'НДФЛ ИП', s:'прогрессивная шкала с учётом годовой базы', v:rub(r.osnoNdfl)}
+    ];
+    return [{t:taxName(g), s:usesAusn(g) ? pct(taxRate(g)) + '% от доходов' : rub(r.base) + ' минус взносы ' + rub(r.usnDed), v:rub(r.usn)}];
+  }
+  function localCalculatorLink(){ return location.pathname.startsWith('/calculators/malina/'); }
+  function taxCharge(base, credits, g){
+    var ded = usesAusn(g) ? 0 : Math.min(base * 0.5, Math.max(0, credits));
+    return {tax:base - ded, ded:ded};
+  }
+  function emp(A, g){
+    var nd = Math.min(g.ndfl, 99) / 100, er = payrollRate(g);
+    var gross = g.netMode === 'net' ? A / (1 - nd) : A;
+    var base = gross * (1 + VAC);
+    return {gross:gross, vac:gross * VAC, base:base, contrib:base * er, ndfl:base * nd, net:base * (1 - nd), cost:base * (1 + er)};
+  }
+  function sumEmp(list){ var o = {gross:0, vac:0, base:0, contrib:0, ndfl:0, net:0, cost:0}; list.forEach(function(e){ for (var k in o) o[k] += e[k]; }); return o; }
+  function discOf(c){ return Math.min(c.price, (c.earlyShare || 0) / 100 * (c.earlyDisc || 0) + (c.friendShare || 0) / 100 * (c.friendDisc || 0) + (c.mCredit || 0) / 100 * (c.mPrice || 0)); }
+  function revOf(c, n){ return n * (c.price - discOf(c)) + c.meetings * c.mGuests * c.mPrice; }
+
+  function concertPay(cc, key){
+    return cc[key + 'Hours'] * cc[key + 'HourRate'];
+  }
+  function concertTeamCost(cc){
+    return CONCERT_WORK.reduce(function(total, work){ return total + concertPay(cc, work[0]); }, 0);
+  }
+  function concertFixedCost(cc){
+    return cc.hall + cc.instr + cc.instrDel + cc.ads + cc.genRep + cc.gear + cc.print + cc.decor + cc.food + cc.transport + concertTeamCost(cc);
+  }
+  function model(st, oid, on){
+    var g = st.g, cc = st.concert;
+    var M = Math.max(1, g.season), S = M + Math.max(0, g.prep);
+    var rate = usesOsno(g) ? 0 : taxRate(g) / 100;
+    var items = st.list.map(function(c){ var n = c.id === oid ? on : c.n; return {c:c, n:Math.max(0, Math.round(n || 0))}; });
+    var totalN = 0, totalRev = 0;
+    items.forEach(function(x){ if (x.n > 0){ totalN += x.n; totalRev += revOf(x.c, x.n); } });
+    // Концертов в сезоне: на одной площадке до 2 хоров и до 2 других коллективов
+    var nCh = 0, nOt = 0;
+    items.forEach(function(x){ if (x.n > 0){ if (isVocal(x.c)) nCh++; else nOt++; } });
+    var nC = Math.max(1, Math.ceil(nCh / 2), Math.ceil(nOt / 2));
+    var box = cc.tix * cc.tixPrice * nC;
+    var cStaff = {contrib:0, ndfl:0, cost:concertTeamCost(cc) * nC};
+    var cRao = box * cc.rao / 100, cFee = box * g.fee / 100;
+    var cCost = concertFixedCost(cc) * nC + cRao + cFee;
+    var cVat = box * outputVatFraction(g);
+    var concert = {n:nC, nCh:nCh, nOt:nOt, box:box, staff:cStaff, rao:cRao, fee:cFee, cost:cCost, vat:cVat, net:box - cCost - cVat, on:totalN > 0};
+    var Itot = totalRev + (totalN > 0 ? box : 0);
+    var ipAll = usesAusn(g) || usesOsno(g) ? 0 : g.ipYear * S / 12 + 0.01 * Math.max(0, Itot - 300000 * S / 12);
+    var hasEmployees = items.some(function(x){
+      var c = x.c;
+      return x.n > 0 && (c.musicians > 0 || c.teachers > 0 || (isVocal(c) && c.songs * c.songPrice > 0) || (c.kind === 'dance' && c.pieces * c.pieceRate > 0) || (!isMalina(c) && c.otherHours * c.otherHourRate > 0));
+    });
+    var injuryAll = usesAusn(g) && hasEmployees ? g.ausnInjuryYear * S / 12 : 0;
+    var acctAll = g.acct * S, servAll = (g.site + g.bot + g.otherServ) * S;
+
+    function calcOne(c, n){
+      if (n <= 0) return {c:c, n:0, active:false, you:0, taxes:0, I:0, meTotal:0};
+      var w = n / totalN, s = totalRev > 0 ? revOf(c, n) / totalRev : 0;
+      var lessons = c.lessons, lessonHrs = lessons * c.lessonHours, meetHrs = c.meetings * c.mHours;
+      var guests = c.meetings * c.mGuests;
+      var disc = n * discOf(c), sales = n * c.price - disc, meetInc = guests * c.mPrice, boxShare = box * w;
+      var I = sales + meetInc + boxShare;
+      var fee = (sales + meetInc) * g.fee / 100;
+      var rent = lessonHrs * c.rate + meetHrs * c.mRate;
+      var treats = c.meetings * c.mTreats;
+      var lic = c.licence * M;
+      var musicianRehearsalHours = c.musicians * c.musReh * c.musRehHours;
+      var musicianConcertHours = c.musicians * c.musConcertHours;
+      var mus = emp(musicianRehearsalHours * c.musRehHourRate + musicianConcertHours * c.musConcertHourRate, g);
+      var instr = c.instrTimes * (c.instrPrice + c.instrDel);
+      var arr = emp(isVocal(c) ? c.songs * c.songPrice : 0, g);
+      var ipS = ipAll * s, acctS = acctAll * s, servS = servAll * s, cS = cCost * w;
+      var ref = sales * c.refShare / 100 * c.refPct / 100;
+      var injuryS = injuryAll * (totalRev > 0 ? s : w);
+      var np = fee + rent + treats + lic + mus.cost + instr + arr.cost + c.ads + ref + c.startup + (c.openEv || 0) + (c.photoS || 0) + cS + acctS + servS + ipS + injuryS;
+      var empC = mus.contrib + arr.contrib + cStaff.contrib * w;
+      var ndflO = mus.ndfl + arr.ndfl + cStaff.ndfl * w;
+      var base = I * rate;
+      var hoursPerDirector = lessonHrs + meetHrs + c.directorConcertHours + c.directorExtraHours;
+      var directorConcertPay = c.teachers * c.directorConcertHours * c.directorConcertHourRate;
+      var directorExtraPay = c.teachers * c.directorExtraHours * c.directorExtraHourRate;
+      var piecePay = c.kind === 'dance' ? c.pieces * c.pieceRate : 0;
+      var otherPay = isMalina(c) ? 0 : c.otherHours * c.otherHourRate;
+      var recruitPay = c.teachers * meetHrs * c.recruitHourRate;
+      var lessonPay = c.teachers * lessonHrs * c.lessonHourRate;
+      var extraPay = directorConcertPay + directorExtraPay + piecePay + otherPay;
+      var teamPay = recruitPay + lessonPay + extraPay;
+      var team = emp(teamPay, g);
+      var charge = taxCharge(base, empC + ipS + team.contrib, g);
+      var r = {c:c, n:n, active:true, w:w, s:s, lessons:lessons, lessonHrs:lessonHrs, meetHrs:meetHrs, guests:guests,
+        sales:sales, disc:disc, meetInc:meetInc, boxShare:boxShare, I:I, fee:fee, ref:ref, rent:rent, treats:treats, lic:lic, mus:mus, instr:instr, arr:arr,
+        ipS:ipS, injuryS:injuryS, acctS:acctS, servS:servS, cS:cS, np:np, base:base, ndflO:ndflO,
+        mRent:meetHrs * c.mRate, team:team, teamPay:teamPay, recruitPay:recruitPay, lessonPay:lessonPay, teamCost:team.cost, teamContrib:team.contrib,
+        directorConcertPay:directorConcertPay, directorExtraPay:directorExtraPay, piecePay:piecePay, otherPay:otherPay,
+        musicianRehearsalHours:musicianRehearsalHours, musicianConcertHours:musicianConcertHours,
+        teamNdfl:team.ndfl, teamNet:team.net, hoursPerDirector:hoursPerDirector, teachHrs:c.teachers * hoursPerDirector,
+        usn:charge.tax, usnDed:charge.ded, you:I - np - team.cost - charge.tax};
+      r.musHrs = musicianRehearsalHours + musicianConcertHours;
+      r.meTasks = 0;
+      r.meTotal = lessonHrs + meetHrs + r.meTasks;
+      r.empContrib = empC + r.teamContrib;
+      r.taxes = r.usn + empC + r.teamContrib + ndflO + r.teamNdfl + ipS + injuryS;
+      r.costs = np + r.usn + r.teamCost;
+      return r;
+    }
+    var res = items.map(function(x){ return calcOne(x.c, x.n); });
+    if (usesOsno(g)) ipAll = osnoTaxes(res, g, S);
+    var you = 0, taxes = 0, meColl = 0;
+    res.forEach(function(r){ you += r.you; taxes += r.taxes; meColl += r.meTotal; });
+    var meGeneral = g.wSiteBuild + g.wBotBuild + (g.wSiteSup + g.wBotSup + g.wAcct + g.wRef + g.gAds + g.gChat + g.gPrep) * S + g.wHire + g.wConcert + g.wPartners + (totalN > 0 ? cc.cHours * nC : 0);
+    var start = g.acct + g.site + g.bot + g.otherServ;
+    items.forEach(function(x){ if (x.n > 0) start += x.c.ads + x.c.startup; });
+    return {res:res, concert:concert, you:you, taxes:taxes, meGeneral:meGeneral, meColl:meColl, meAll:meGeneral + meColl, start:start, S:S, totalN:totalN, ipAll:ipAll, injuryAll:injuryAll, acctAll:acctAll, servAll:servAll};
+  }
+  function beOf(id){
+    for (var n = 1; n <= 400; n++){
+      var m = model(state, id, n), r = m.res.filter(function(x){ return x.c.id === id; })[0];
+      if (r && r.you >= 0) return n;
+    }
+    return Infinity;
+  }
+
+  // ===== Вывод =====
+  var nf = new Intl.NumberFormat('ru-RU', {maximumFractionDigits:0});
+  function num(x){ return nf.format(Math.round(x)).replace('-', '−'); }
+  function rub(x){ return num(x) + ' ₽'; }
+  function hrs(x){ return nf.format(Math.round(x * 10) / 10) + ' ч'; }
+  function pct(x){ return String(Math.round(x * 10) / 10).replace('.', ','); }
+  function plural(n, f){ n = Math.abs(n) % 100; var n1 = n % 10; if (n > 10 && n < 20) return f[2]; if (n1 > 1 && n1 < 5) return f[1]; if (n1 === 1) return f[0]; return f[2]; }
+  var PEOPLE = ['участник','участника','участников'];
+  function ppl(n){ return isFinite(n) ? n + ' ' + plural(n, PEOPLE) : 'больше 400'; }
+  function pplFrom(n){ return isFinite(n) ? n + ' ' + (n % 10 === 1 && n % 100 !== 11 ? 'участника' : 'участников') : 'больше 400 участников'; }
+  function rows2(rows){
+    return rows.map(function(rw){
+      if (rw.group) return '<tr class="group"><td colspan="2">' + rw.group + '</td></tr>';
+      return '<tr' + (rw.sub ? ' class="sub"' : '') + '><td>' + rw.t + (rw.s ? '<small>' + rw.s + '</small>' : '') + '</td><td class="r">' + rw.v + '</td></tr>';
+    }).join('');
+  }
+  function rows4(rows, head3){
+    return '<thead><tr><th>Кто и что</th><th class="r">Часов</th><th class="r">' + (head3 || 'На руки') + '</th><th class="r">₽ в час</th></tr></thead><tbody>' + rows.map(function(rw){
+      if (rw.group) return '<tr class="group"><td colspan="4">' + rw.group + '</td></tr>';
+      var perH = rw.h > 0 && rw.m != null ? rub(rw.m / rw.h) : '-';
+      return '<tr' + (rw.sub ? ' class="sub"' : '') + '><td>' + rw.t + (rw.s ? '<small>' + rw.s + '</small>' : '') + '</td><td class="r">' + (rw.h != null ? hrs(rw.h) : '-') + '</td><td class="r">' + (rw.m != null ? rub(rw.m) : (rw.mt || '-')) + '</td><td class="r">' + (rw.ph || perH) + '</td></tr>';
+    }).join('') + '</tbody>';
+  }
+  var openSet = {};
+  function det(key, title, inner){ return '<details class="more" data-key="' + key + '"' + (openSet[key] ? ' open' : '') + '><summary>' + title + '</summary>' + inner + '</details>'; }
+  document.getElementById('results').addEventListener('toggle', function(e){ if (e.target.tagName === 'DETAILS') openSet[e.target.dataset.key] = e.target.open; }, true);
+  function set(id, t){ document.getElementById(id).textContent = t; }
+  function negClass(id, x){ document.getElementById(id).classList.toggle('neg', x < 0); }
+
+  function monthlyAmounts(r, g, m){
+    var c = r.c, prep = Math.max(0, g.prep), season = m.S - prep;
+    var recruitmentProfit = 0, recruitmentPay = 0;
+    if (prep > 0){
+      var meetingTeam = emp(r.recruitPay, g);
+      var prepCommon = (r.acctS + r.servS + r.ipS + r.injuryS) * prep / m.S;
+      var businessTax = usesOsno(g) ? r.osnoVat + r.osnoNdfl : r.usn;
+      var meetingTax = r.I > 0 ? businessTax * r.meetInc / r.I : 0;
+      var meetingFee = r.meetInc * g.fee / 100;
+      var prepCosts = r.mRent + r.treats + meetingFee + c.ads + c.startup + meetingTeam.cost + prepCommon + meetingTax;
+      recruitmentProfit = r.meetInc - prepCosts;
+      recruitmentPay = meetingTeam.net;
+    }
+    return {
+      owner: [prep > 0 ? recruitmentProfit / prep : null, (r.you - recruitmentProfit) / season],
+      team: [prep > 0 ? recruitmentPay / prep : null, (r.team.net - recruitmentPay) / season]
+    };
+  }
+
+  function monthRows(amounts){
+    return '<dl class="month-breakdown">' + ['За месяц набора', 'В среднем за месяц сезона'].map(function(label, i){
+      var amount = amounts[i];
+      return '<div><dt>' + label + '</dt><dd' + (amount < 0 ? ' class="neg"' : '') + '>' + (amount == null ? '-' : rub(amount)) + '</dd></div>';
+    }).join('') + '</dl>';
+  }
+
+  function collCard(r, g, m){
+    var c = r.c, name = esc(c.name || 'Без названия');
+    var chip = '<span class="chip">почасовая оплата</span>';
+    if (!r.active) return '<div class="card"><div class="card-h"><h2>' + name + '</h2>' + chip + '</div><span class="status off">Не запущен: укажите число участников в его блоке</span></div>';
+    var be = beOf(c.id), monthly = monthlyAmounts(r, g, m);
+    var fk = 'r_' + c.id;
+    var html = '<div class="card foldable' + (isF(fk) ? ' folded' : '') + '"><div class="card-h"><div class="fhead">' + fbtn(fk) + '<h2>' + name + '</h2></div>' + chip + '</div>';
+    var specS = 'с учётом взносов и компенсации отпуска';
+    var common = [
+      {group:'Доходы'},
+      {t:'Абонементы', s: ppl(r.n) + ' × ' + rub(c.price) + (r.disc > 0 ? ' минус скидки и зачёт билетов встреч ' + rub(r.disc) : '') + ', из них предоплата ' + rub(c.prepay) + ' при записи', v: rub(r.sales)},
+      {t:'Встречи набора', s: c.meetings + ' ' + plural(c.meetings, ['встреча','встречи','встреч']) + ' × ' + c.mGuests + ' гостей × ' + rub(c.mPrice) + '; записываются ' + pct(r.guests > 0 ? r.n / r.guests * 100 : 0) + '% гостей', v: rub(r.meetInc)},
+      {t:'Доля билетов концерта', s: pct(r.w * 100) + '% по числу участников', v: rub(r.boxShare)},
+      {t:'Всего доходов', v: rub(r.I), sub:true},
+      {group:'Объективные расходы'},
+      {t:'Аренда зала', s: hrs(r.lessonHrs) + ' занятий × ' + rub(c.rate) + ' + ' + hrs(r.meetHrs) + ' встреч × ' + rub(c.mRate), v: rub(r.rent)},
+      {t:'Чай и печенье на встречах', s: c.meetings + ' ' + plural(c.meetings, ['встреча','встречи','встреч']) + ' × ' + rub(c.mTreats), v: rub(r.treats)},
+      r.arr.cost > 0 ? {t:'Аранжировка и запись разбора', s: num(c.songs) + ' × ' + rub(c.songPrice) + ' за песню, ' + specS, v: rub(r.arr.cost)} : null,
+      c.musicians > 0 ? {t:'Музыканты', s: hrs(r.musicianRehearsalHours) + ' × ' + rub(c.musRehHourRate) + '/ч + ' + hrs(r.musicianConcertHours) + ' × ' + rub(c.musConcertHourRate) + '/ч, ' + specS, v: rub(r.mus.cost)} : null,
+      c.instrTimes > 0 ? {t:'Аренда и доставка инструментов', s: c.instrTimes + ' раз × (' + rub(c.instrPrice) + ' + ' + rub(c.instrDel) + ')', v: rub(r.instr)} : null,
+      c.licence > 0 ? {t:'Музыка в записи: РАО и ВОИС', v: rub(r.lic)} : null,
+      {t:'Реклама набора', s:'свои площадки и рекламные размещения', v: rub(c.ads)},
+      c.refShare > 0 ? {t:'Вознаграждения за рекомендации', s: pct(c.refShare) + '% участников × ' + pct(c.refPct) + '% с абонемента', v: rub(r.ref)} : null,
+      {t:'Расходники на старте', v: rub(c.startup)},
+      c.openEv > 0 ? {t:'Открытые вечера и флешмобы', s:'печать, чай, реквизит', v: rub(c.openEv)} : null,
+      c.photoS > 0 ? {t:'Фото- и видеосессия участников', s:'на 2-3-й репетиции', v: rub(c.photoS)} : null,
+      {t:'Доля общего концерта', s: pct(r.w * 100) + '% расходов концерта', v: rub(r.cS)},
+      usesAusn(g) ? {t:'Фиксированный взнос на травматизм, доля', v: rub(r.injuryS)} : null,
+      {t:'Комиссия Продамуса', v: rub(r.fee)},
+      {t:'Бухгалтерия и сервисы, доля', s: pct(r.s * 100) + '% по доходам', v: rub(r.acctS + r.servS)}
+    ].filter(Boolean);
+    html += '<div class="split coll-result-summary' + (c.musicians > 0 ? ' four' : '') + '"><div class="person you"><span>Ваша прибыль</span><b class="' + (r.you < 0 ? 'neg' : '') + '">' + rub(r.you) + '</b><em>за весь цикл</em>' + monthRows(monthly.owner) + '</div>'
+      + '<div class="person t"><span>' + (isMalina(c) ? 'Худрукам на руки' : 'Руководителям на руки') + '</span><b>' + rub(r.team.net) + '</b><em>всем за цикл · расходы работодателя ' + rub(r.team.cost) + '</em>' + monthRows(monthly.team) + '</div>'
+      + (c.musicians > 0 ? '<div class="person"><span>Расходы на музыкантов</span><b>' + rub(r.mus.cost) + '</b><em>за весь цикл</em>'
+        + '<dl class="month-breakdown"><div><dt>Музыкантам на руки за цикл</dt><dd>' + rub(r.mus.net) + '</dd></div>'
+        + '<div><dt>В среднем за месяц сезона</dt><dd>' + rub(r.mus.cost / Math.max(1, g.season)) + '</dd></div></dl></div>' : '')
+      + '<div class="person"><span>Окупается с</span><b>' + pplFrom(be) + '</b></div></div>';
+    html += '<div class="fbody"><p class="month-note">Билеты и прямые расходы встреч, реклама набора и стартовые расходники относятся к набору. Абонементы с предоплатами и концерт относятся к сезону.</p>';
+    var tbl = common.concat([
+      {group:isMalina(c) ? 'Художественные руководители' : 'Руководители'},
+      {t:'Встречи набора', s:c.teachers + ' × ' + hrs(r.meetHrs) + ' × ' + rub(c.recruitHourRate), v:rub(r.recruitPay)},
+      {t:'Занятия в сезоне', s:c.teachers + ' × ' + hrs(r.lessonHrs) + ' × ' + rub(c.lessonHourRate), v:rub(r.lessonPay)},
+      r.directorConcertPay > 0 ? {t:'Работа руководителей на концерте', s:c.teachers + ' × ' + hrs(c.directorConcertHours) + ' × ' + rub(c.directorConcertHourRate), v:rub(r.directorConcertPay)} : null,
+      r.directorExtraPay > 0 ? {t:'Дополнительные часы руководителей', s:c.teachers + ' × ' + hrs(c.directorExtraHours) + ' × ' + rub(c.directorExtraHourRate), v:rub(r.directorExtraPay)} : null,
+      r.piecePay > 0 ? {t:'Постановки, номера', s:num(c.pieces) + ' × ' + rub(c.pieceRate) + ' за номер', v:rub(r.piecePay)} : null,
+      r.otherPay > 0 ? {t:'Прочая работа', s:hrs(c.otherHours) + ' × ' + rub(c.otherHourRate), v:rub(r.otherPay)} : null,
+      {t:'Налоги работодателя, отпуск' + (g.netMode === 'net' ? ', НДФЛ сверх ставки' : ''), v:rub(r.team.cost - r.teamPay)},
+      {group:'Налоги ИП'},
+      ...businessTaxRows(r, g),
+      {t:'Взносы ИП за себя, доля', v: rub(r.ipS)},
+      {t:'Всего расходов', v: rub(r.costs), sub:true},
+      {t:'Ваша прибыль', v: rub(r.you), sub:true}
+    ].filter(Boolean));
+    html += det(c.id + '_tbl', 'Все доходы и расходы', '<div class="tbl"><table>' + rows2(tbl) + '</table></div>');
+    html += workBlock(r, c, g, m);
+    return html + '</div></div>';
+  }
+
+  // Трудозатраты коллектива за сезон: кто что делает, сколько часов и сколько это стоит
+  function workBlock(r, c, g, m){
+    var S = m.S, cc = state.concert;
+    var rows = [], hAll = 0, mAll = 0, hMe = 0, mMe = 0;
+    function add(t, s, h, mv, ph){ rows.push({t:t, s:s, h:h, m:mv, ph:ph}); if (h) hAll += h; if (mv) mAll += mv; }
+    var concDay = m.totalN > 0 ? cc.cHours * m.concert.n : 0;
+    var tasksAll = (g.gAds + g.gChat + g.gPrep) * S;
+    var genH = Math.max(0, m.meGeneral - concDay - g.wConcert - tasksAll) * r.s;
+    var meItems = [
+      ['Занятия: оплаты, отметки, атмосфера', Math.round(r.lessons) + ' занятий', r.lessonHrs],
+      ['Встречи набора: проведение, запись, оплаты', c.meetings + ' ' + plural(c.meetings, ['встреча','встречи','встреч']) + '', r.meetHrs],
+      ['Концерт: организация', 'площадка, билеты, РАО, подрядчики; доля коллектива ' + pct(r.w * 100) + '%', g.wConcert * r.w],
+      ['Концерт: концертный день', 'доля коллектива ' + pct(r.w * 100) + '%', concDay * r.w],
+      ['Реклама: площадки, создание, размещение', 'и соцсети; доля коллектива ' + pct(r.s * 100) + '% по доходам', g.gAds * S * r.s],
+      ['Переписка, запись, напоминания', 'доля коллектива', g.gChat * S * r.s],
+      ['Закупки, подготовка встреч и занятий', 'доля коллектива', g.gPrep * S * r.s],
+      ['Общая работа ИП, доля коллектива', 'сайты, бот, учёт, кадры и продвижение; ' + pct(r.s * 100) + '% по доходам', genH]
+    ];
+    rows.push({group:'Вы: маркетинг, продажи, администрирование'});
+    meItems.forEach(function(x){ if (x[2] > 0){ add(x[0], x[1], x[2], x[2] * g.myRate); hMe += x[2]; mMe += x[2] * g.myRate; } });
+    rows.push({t:'Итого вы', s:'по вашей оценке ' + rub(g.myRate) + ' в час, в расходы не идёт', h:hMe, m:mMe, sub:true});
+    rows.push({group:(isMalina(c) ? 'Художественные руководители' : 'Руководители') + ', ' + c.teachers + ' чел.'});
+    [
+      ['Репетиции и занятия', r.lessonHrs, c.lessonHourRate],
+      ['Встречи знакомства', r.meetHrs, c.recruitHourRate],
+      ['Концертный день', c.directorConcertHours, c.directorConcertHourRate],
+      ['Дополнительная работа', c.directorExtraHours, c.directorExtraHourRate]
+    ].forEach(function(x){
+      var hours = c.teachers * x[1];
+      if (hours > 0) add(x[0], c.teachers + ' × ' + hrs(x[1]) + ' × ' + rub(x[2]), hours, hours * x[2]);
+    });
+    if (r.piecePay > 0) add('Постановки, номера', c.pieces + ' × ' + rub(c.pieceRate) + ' за номер', null, r.piecePay, '-');
+    if (r.otherPay > 0) add('Прочая работа', '', c.otherHours, r.otherPay);
+    rows.push({t:'Итого руководителям на руки с отпускными в расчёте', h:r.teachHrs + (isMalina(c) ? 0 : c.otherHours), m:r.teamNet, sub:true});
+    if (r.arr.cost > 0) add('Аранжировщик', c.songs + ' × ' + rub(c.songPrice) + ' за песню', null, r.arr.cost, '-');
+    if (c.musicians > 0){
+      rows.push({group:'Музыканты, ' + c.musicians + ' чел.'});
+      add('Репетиции', c.musicians + ' × ' + c.musReh + ' × ' + hrs(c.musRehHours), r.musicianRehearsalHours, r.musicianRehearsalHours * c.musRehHourRate);
+      add('Концерт', c.musicians + ' × ' + hrs(c.musConcertHours), r.musicianConcertHours, r.musicianConcertHours * c.musConcertHourRate);
+    }
+    rows.push({group:'Концертная команда, доля коллектива ' + pct(r.w * 100) + '%'});
+    CONCERT_WORK.forEach(function(work){
+      var scale = m.concert.n * r.w;
+      add(work[1], rub(cc[work[0] + 'HourRate']) + '/ч', cc[work[0] + 'Hours'] * scale, concertPay(cc, work[0]) * scale);
+    });
+    rows.push({t:'Всего работ за сезон', s:'вы, руководители, музыканты, специалисты', h:hAll, m:mAll, sub:true});
+    var tiles = '<div class="split four" style="margin-top:14px">'
+      + '<div class="person"><span>Часов работы всех</span><b>' + hrs(hAll) + '</b><em>за сезон</em></div>'
+      + '<div class="person"><span>Стоимость всех работ</span><b>' + rub(mAll) + '</b><em>включая вашу по оценке</em></div>'
+      + '<div class="person you"><span>Ваши часы</span><b>' + hrs(hMe) + '</b><em>' + hrs(hMe / (S * WK)) + ' в неделю</em></div>'
+      + '<div class="person you"><span>Ваша работа по оценке</span><b>' + rub(mMe) + '</b><em>в расходы не идёт</em></div>'
+      + '</div>';
+    return '<div class="subh" style="margin-top:16px">Работа за сезон в этом коллективе</div>' + tiles
+      + '<div class="tbl" style="margin-top:8px"><table>' + rows4(rows, 'Стоимость') + '</table></div>';
+  }
+
+  function renderResults(){
+    var g = state.g, cc = state.concert, m = model(state), S = m.S;
+    set('totYou', rub(m.you)); negClass('totYou', m.you);
+    set('totYouM', rub(m.you / S)); negClass('totYouM', m.you);
+    set('totParts', m.res.filter(function(r){ return r.active; }).map(function(r){ return (r.c.name || 'без названия') + ' ' + rub(r.you); }).join(' · ') || 'нет запущенных коллективов');
+    set('totTax', rub(m.taxes));
+    set('totStart', rub(m.start));
+
+    // Ваша работа
+    var meRows = [
+      {group:'Общая работа ИП'},
+      {t:'Сайты: создание', h:g.wSiteBuild},
+      {t:'Сайты: поддержка', h:g.wSiteSup * S},
+      {t:'Бот с ИИ-ассистентом: создание', h:g.wBotBuild},
+      {t:'Бот: поддержка и настройка ответов', h:g.wBotSup * S},
+      {t:'Юридические и финансовые вопросы', h:g.wAcct * S},
+      {t:'Поиск специалистов и залов', h:g.wHire},
+      {t:'Организация концерта', h:g.wConcert},
+      {t:'Концертный день', h:m.totalN > 0 ? cc.cHours : 0},
+      {t:'Реферальная программа и рекламные размещения', h:g.wRef * S},
+      {t:'Смета и отчёт по хору «Малина»', h:g.wPartners},
+      {t:'Реклама: площадки, создание, размещение', h:g.gAds * S},
+      {t:'Переписка, запись, напоминания', h:g.gChat * S},
+      {t:'Закупки, подготовка встреч и занятий', h:g.gPrep * S},
+      {group:'По коллективам'}
+    ];
+    m.res.forEach(function(r){ if (r.active) meRows.push({t:esc(r.c.name || 'без названия'), s:'присутствие на занятиях и встречах', h:r.meTotal}); });
+    meRows.push({t:'Всего ваших часов', h:m.meAll, sub:true, mt:rub(m.meAll * g.myRate), ph:'оценка'});
+    var adminHrs = (m.totalN > 0 ? cc.cHours : 0);
+    m.res.forEach(function(r){ if (r.active) adminHrs += r.lessonHrs + r.meetHrs ; }); adminHrs += (g.gChat + g.gPrep) * S;
+    var mkRows = [
+      {t:'Сайты под ключ', v: rub(g.mkSite)},
+      {t:'Бот с ИИ-ассистентом под ключ', v: rub(g.mkBot)},
+      {t:'Поддержка сайтов и бота', s: rub(g.mkSup) + ' × ' + pct(S) + ' мес', v: rub(g.mkSup * S)},
+      {t:'Таргет и соцсети', s: rub(g.mkSmm) + ' × ' + pct(S) + ' мес', v: rub(g.mkSmm * S)},
+      {t:'Продвижение по рекомендациям', s: rub(g.mkRef) + ' × ' + pct(S) + ' мес', v: rub(g.mkRef * S)},
+      {t:'Юридические и финансовые вопросы', s: rub(g.mkOffice) + ' × ' + pct(S) + ' мес', v: rub(g.mkOffice * S)},
+      {t:'Администратор', s: hrs(adminHrs) + ' × ' + rub(g.mkAdminH) + ': занятия, встречи, переписка, закупки, концерт', v: rub(adminHrs * g.mkAdminH)},
+      {t:'Организация концерта', v: rub(m.totalN > 0 ? g.mkEvent : 0)}
+    ];
+    var market = g.mkSite + g.mkBot + (g.mkSup + g.mkSmm + g.mkOffice + g.mkRef) * S + adminHrs * g.mkAdminH + (m.totalN > 0 ? g.mkEvent : 0);
+    mkRows.push({t:'Всего на стороне', v: rub(market), sub:true});
+    document.getElementById('meCard').innerHTML = '<div class="fhead">' + fbtn('r_me') + '<h2>Ваша работа за сезон</h2></div><div class="fbody">'
+      + '<div class="split four">'
+      + '<div class="person you"><span>Часов за сезон</span><b>' + hrs(m.meAll) + '</b><em>в среднем ' + hrs(m.meAll / (S * WK)) + ' в неделю</em></div>'
+      + '<div class="person"><span>По вашей оценке часа</span><b>' + rub(m.meAll * g.myRate) + '</b><em>' + rub(g.myRate) + ' в час</em></div>'
+      + '<div class="person"><span>Если заказать на стороне</span><b>' + rub(market) + '</b><em>по рыночным ценам из полей</em></div>'
+      + '<div class="person you"><span>Фактически выходит</span><b class="' + (m.you < 0 ? 'neg' : '') + '">' + (m.meAll > 0 ? rub(m.you / m.meAll) : '-') + '</b><em>ваша прибыль за час работы</em></div>'
+      + '</div>'
+      + '<p class="hint" style="margin:10px 0 0;font-size:13px;color:var(--muted)">В расходы ваша работа не входит. Эти цифры нужны, чтобы оценить трудозатраты и доход за час.</p>'
+      + det('me_work', 'Из чего складываются часы', '<div class="tbl"><table>' + rows4(meRows) + '</table></div>')
+      + det('me_market', 'Сколько стоило бы на стороне', '<div class="tbl"><table>' + rows2(mkRows) + '</table></div>') + '</div>';
+
+    document.getElementById('colls').innerHTML = m.res.map(function(r){ return collCard(r, g, m); }).join('');
+
+    // Концерт
+    var co = m.concert, act = m.res.filter(function(r){ return r.active; });
+    var cRows = [
+      {t:'Концертов в сезоне', s: co.nCh + ' ' + plural(co.nCh, ['хор','хора','хоров']) + ' и ' + co.nOt + ' других коллективов; на концерт до 2 хоров и до 2 других', v: String(co.n)},
+      {t:'Билеты', s: co.n + ' × ' + cc.tix + ' × ' + rub(cc.tixPrice), v: rub(co.box)},
+      {group:'Расходы'},
+      {t:'Аренда зала', s: co.n + ' × ' + rub(cc.hall), v: rub(cc.hall * co.n)},
+      ...CONCERT_WORK.map(function(work){
+        var key = work[0];
+        return {t:work[1], s:co.n + ' × ' + hrs(cc[key + 'Hours']) + ' × ' + rub(cc[key + 'HourRate']), v:rub(concertPay(cc, key) * co.n)};
+      }),
+      {t:'Аренда и доставка инструментов', s: co.n + ' × ' + rub(cc.instr + cc.instrDel), v: rub((cc.instr + cc.instrDel) * co.n)},
+      {t:'Доп. реклама концерта', s: co.n + ' × ' + rub(cc.ads), v: rub(cc.ads * co.n)},
+      {t:'Генеральная репетиция на площадке', v: rub(cc.genRep * co.n)},
+      {t:'Звуковая аппаратура', v: rub(cc.gear * co.n)},
+      {t:'Печать, оформление сцены, цветы', v: rub((cc.print + cc.decor) * co.n)},
+      {t:'Вода и перекус для участников', v: rub(cc.food * co.n)},
+      {t:'Транспорт', v: rub(cc.transport * co.n)},
+      {t:'РАО ' + pct(cc.rao) + '% билетов', v: rub(co.rao)},
+      {t:'Комиссия Продамуса', v: rub(co.fee)},
+      ...(usesOsno(g) ? [{t:'НДС в цене билетов', s:'до вычета входного НДС', v:rub(co.vat)}] : []),
+      {t:'Итог концерта', v: rub(co.net), sub:true}
+    ];
+    if (act.length){
+      cRows.push({group:'Распределяется по участникам'});
+      act.forEach(function(r){ cRows.push({t:esc(r.c.name || 'без названия'), s: ppl(r.n) + ', ' + pct(r.w * 100) + '%', v: rub(r.boxShare - r.cS - co.vat * r.w)}); });
+    }
+    document.getElementById('concertCard').innerHTML = '<div class="card-h"><div class="fhead">' + fbtn('r_concert') + '<h2>Общий концерт</h2></div><span class="chip">' + rub(co.net) + '</span></div>'
+      + '<div class="fbody">' + (co.on ? '' : '<span class="status off">Пока нет запущенных коллективов, итог концерта не распределён</span>')
+      + '<div class="tbl"><table>' + rows2(cRows) + '</table></div>'
+      + det('concert_work', 'Кто сколько работает на концерте', '<div class="tbl"><table>' + rows4([
+          ...CONCERT_WORK.map(function(work){
+            return {t:work[1], s:rub(cc[work[0] + 'HourRate']) + '/ч', h:cc[work[0] + 'Hours'] * co.n, m:concertPay(cc, work[0]) * co.n};
+          }),
+          {t:'Вы', s:'плюс подготовка, она в вашей общей работе', h:cc.cHours * co.n, m:null, mt:'-'}
+        ], 'Оплата') + '</table></div>') + '</div>';
+    ['meCard:r_me', 'concertCard:r_concert', 'taxCard:r_taxes', 'notesCard:r_notes'].forEach(function(p){
+      var a = p.split(':'), el = document.getElementById(a[0]); el.classList.toggle('folded', isF(a[1]));
+      var b = el.querySelector && el.querySelector('[data-fold-key="' + a[1] + '"]'); if (b) b.setAttribute('aria-expanded', String(!isF(a[1])));
+    });
+
+    // Налоги
+    var tRows = [];
+    act.forEach(function(r){
+      tRows.push({group:esc(r.c.name || 'без названия')},
+        ...businessTaxRows(r, g),
+        {t:usesAusn(g) ? 'Страховые взносы с зарплаты' : 'Взносы за работников', v: rub(r.empContrib)},
+        usesAusn(g) ? {t:'Фиксированный взнос на травматизм, доля', s:'за месяцы цикла', v: rub(r.injuryS)} : null,
+        {t:'НДФЛ работников', s:'удерживаете из их оплаты и перечисляете', v: rub(r.ndflO + r.teamNdfl)},
+        {t:'Взносы ИП за себя, доля', v: rub(r.ipS)},
+        {t:'Итого', v: rub(r.taxes), sub:true});
+    });
+    tRows.push({t:'Всего уходит в бюджет за сезон', v: rub(m.taxes), sub:true});
+    document.getElementById('taxes').innerHTML = rows2(tRows.filter(Boolean));
+  }
+
+  function route(){
+    var h = (location.hash || '#smeta').slice(1);
+    if (h !== 'oformlenie') h = 'smeta';
+    document.getElementById('view-smeta').hidden = h !== 'smeta';
+    document.getElementById('view-oformlenie').hidden = h !== 'oformlenie';
+    document.getElementById('tab-smeta').setAttribute('aria-current', h === 'smeta' ? 'page' : 'false');
+    document.getElementById('tab-oformlenie').setAttribute('aria-current', h === 'oformlenie' ? 'page' : 'false');
+  }
+  window.addEventListener('hashchange', route);
+  document.getElementById('reset').addEventListener('click', function(){ state = defaults(); save(); renderInputs(); renderResults(); });
+
+  // ===== Ссылка с цифрами: все цифры упакованы в адрес после #d= =====
+  var SITE = new URL('./', location.href).href;
+  function b64u(bytes){ var s = ''; for (var i = 0; i < bytes.length; i++) s += String.fromCharCode(bytes[i]); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
+  function unb64u(str){ str = str.replace(/-/g, '+').replace(/_/g, '/'); while (str.length % 4) str += '='; var s = atob(str), a = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); return a; }
+  function pipeBytes(bytes, stream){ return new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer().then(function(b){ return new Uint8Array(b); }); }
+  function encodeState(st){
+    var copy = JSON.parse(JSON.stringify(st)); delete copy.ui;
+    var bytes = new TextEncoder().encode(JSON.stringify(copy));
+    if (window.CompressionStream){
+      return pipeBytes(bytes, new CompressionStream('deflate-raw')).then(function(z){ return 'z' + b64u(z); }).catch(function(){ return 'j' + b64u(bytes); });
+    }
+    return Promise.resolve('j' + b64u(bytes));
+  }
+  function decodeState(code){
+    var bytes = unb64u(code.slice(1));
+    var p = code[0] === 'z' ? pipeBytes(bytes, new DecompressionStream('deflate-raw')) : Promise.resolve(bytes);
+    return p.then(function(b){ return JSON.parse(new TextDecoder().decode(b)); });
+  }
+  function normalize(s){
+    if (!(s && s.g && s.concert && Array.isArray(s.list))) return null;
+    s.g = readGeneral(s.g); s.concert = readConcert(s.concert);
+    s.list = readCollectives(s.list, s.concert);
+    s.ui = (state && state.ui) || {};
+    return s;
+  }
+  var banner = document.getElementById('linkBanner');
+  function clearHash(){ try { history.replaceState(null, '', location.pathname + location.search); } catch(e){} }
+  document.getElementById('keepLink').addEventListener('click', function(){ viewingLink = false; save(); banner.hidden = true; clearHash(); });
+  document.getElementById('backMine').addEventListener('click', function(){ viewingLink = false; state = load(); banner.hidden = true; clearHash(); renderInputs(); renderResults(); });
+  function shareLink(page, okText){
+    var out = document.getElementById('shareOut'), inp = document.getElementById('shareUrl'), msg = document.getElementById('shareMsg');
+    var isLocal = localCalculatorLink();
+    encodeState(state).then(function(code){
+      var url = (isLocal ? location.origin + '/calculators/malina/' : SITE) + page + '#d=' + code;
+      inp.value = url; out.hidden = false;
+      var done = function(){ msg.textContent = isLocal ? 'Ссылка скопирована. Она открывается в локальной ERP на этом компьютере.' : okText; };
+      var manual = function(){ inp.focus(); inp.select(); msg.textContent = isLocal ? 'Скопируйте ссылку для локальной ERP из поля ниже.' : 'Скопируйте ссылку из поля ниже.'; };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(done, manual); else manual();
+    });
+  }
+  document.getElementById('shareBtn').addEventListener('click', function(){ shareLink('', 'Ссылка скопирована. По ней откроется полная смета ровно с этими цифрами, чужие цифры не изменятся.'); });
+  (function(){
+    var mm = /^#d=(.+)$/.exec(location.hash || '');
+    if (!mm) return;
+    decodeState(mm[1]).then(function(s){
+      s = normalize(s); if (!s) throw new Error('bad');
+      viewingLink = true; state = s; banner.hidden = false;
+      renderInputs(); renderResults();
+    }).catch(function(){
+      banner.hidden = false;
+      document.getElementById('linkTitle').textContent = 'Ссылка с цифрами повреждена.';
+      document.getElementById('linkText').textContent = 'Скорее всего, она скопировалась не целиком. Попросите прислать её ещё раз. Сейчас показаны ваши цифры.';
+      document.getElementById('linkActions').hidden = true;
+    });
+  })();
+
+  route();
+  renderInputs();
+  renderResults();
+  window.__choirModel = function(){ return model(state); };
+})();
+</script>
+</body>
+</html>
+
